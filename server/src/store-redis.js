@@ -18,11 +18,7 @@
  * read, handed to the same functions the file store uses, and written back. A
  * second copy of the rules in Lua would be a second thing to keep in step.
  *
- * Redis is an improvement, never a reason to refuse a translation: if it cannot
- * be reached, or the lock cannot be taken in time, the counters fall back to
- * this instance alone and the reason is logged. The numbers are then as wrong as
- * they were before this store existed, which is still better than an app that
- * cannot translate.
+ * A failed reservation must stop the upstream call.
  */
 
 import { setTimeout as sleep } from "node:timers/promises";
@@ -37,16 +33,14 @@ import {
   reserveOcr as policyReserveOcr,
 } from "./policy.js";
 import { lockToken } from "./redis-link.js";
-import { createFileStore } from "./store-file.js";
 import { hydrateState, serializeState } from "./store-state.js";
 
-/**
- * Releases a lock only when it is still the one this caller took.
- *
- * A plain `DEL` would be enough while nothing ever stalls. It is not enough for
- * a critical section whose lock has a deadline: a caller that lost its lock to
- * the deadline, and then finished, would delete the lock of whoever took over.
- */
+// Only the current owner may commit a reservation or release its lock.
+const COMMIT = `
+if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('set', KEYS[2], ARGV[2], 'EX', ARGV[3])
+return 1`;
+
 const RELEASE = `
 if redis.call('get', KEYS[1]) == ARGV[1] then
   return redis.call('del', KEYS[1])
@@ -62,25 +56,8 @@ export function createRedisStore({
   ttlSeconds = DEFAULT_TTL_SECONDS,
   lockTtlMs = 5000,
   waitMs = 3000,
-  /** Where the counters live when the shared ones cannot be reached. */
-  fallback = createFileStore({ file: "" }),
 } = {}) {
-  let warned = false;
-  /** Set once the shared counters could not be reached and this instance fell
-      back on its own: from then on the numbers are one instance's, and every
-      report says so. */
-  let wentLocalOnce = false;
-
-  /** Says once, not once per request, that the counters are local again. */
-  function wentLocal(error) {
-    wentLocalOnce = true;
-    if (warned) return;
-    warned = true;
-    console.error(
-      `glossy-cloud: 共享计数不可用，暂时按本实例计数（额度可能不准）：${error?.message ?? error}`,
-    );
-  }
-
+  let healthy = false;
   async function withLock(key, token) {
     const deadline = Date.now() + waitMs;
     for (;;) {
@@ -104,7 +81,9 @@ export function createRedisStore({
       const state = raw ? hydrateState(JSON.parse(raw)) : createState();
       const { value, dirty } = work(state);
       if (dirty) {
-        await link.send("SET", key, JSON.stringify(serializeState(day, state)), "EX", String(ttlSeconds));
+        const saved = await link.send("EVAL", COMMIT, "2", lock, key, token,
+          JSON.stringify(serializeState(day, state)), String(ttlSeconds));
+        if (saved !== 1) throw new Error("quota lock expired");
       }
       return value;
     } finally {
@@ -121,95 +100,34 @@ export function createRedisStore({
     return work(raw ? hydrateState(JSON.parse(raw)) : createState());
   }
 
-  /** Runs `shared`, and falls back on this instance alone when it cannot. */
-  async function orLocal(run, local) {
+  async function checked(run) {
     try {
-      return await run();
-    } catch (error) {
-      wentLocal(error);
-      return local();
+      const result = await run();
+      healthy = true;
+      return result;
+    } catch (cause) {
+      healthy = false;
+      throw Object.assign(new Error("共享计数不可用", { cause }), { code: "quota_unavailable" });
     }
   }
 
+  const book = (day, input, reserve) => checked(() => shared(day, state => {
+    const value = reserve(state, input);
+    return { value, dirty: value.ok };
+  }));
+  const undo = (day, input, refund) => checked(() => shared(day, state => {
+    refund(state, input);
+    return { dirty: true };
+  }));
   return {
-    /**
-     * Whether the numbers below came from the deployment's one set of counters.
-     *
-     * True while the shared ones answer, false once anything has fallen back on
-     * this instance's own file: a reader that knows which of the two it is
-     * looking at can say so instead of quietly changing its mind between two
-     * questions.
-     */
-    get shared() {
-      return !wentLocalOnce;
-    },
-    async reserve(day, input) {
-      return orLocal(
-        () =>
-          shared(day, (state) => {
-            const result = policyReserve(state, input);
-            return { value: result, dirty: result.ok };
-          }),
-        () => fallback.reserve(day, input),
-      );
-    },
-
-    async refund(day, input) {
-      return orLocal(
-        () =>
-          shared(day, (state) => {
-            policyRefund(state, input);
-            return { value: undefined, dirty: true };
-          }),
-        () => fallback.refund(day, input),
-      );
-    },
-
-    async peek(day, input) {
-      return orLocal(
-        () => peekShared(day, (state) => policyPeek(state, input)),
-        () => fallback.peek(day, input),
-      );
-    },
-
-    async reserveOcr(day, input) {
-      return orLocal(
-        () =>
-          shared(day, (state) => {
-            const result = policyReserveOcr(state, input);
-            return { value: result, dirty: result.ok };
-          }),
-        () => fallback.reserveOcr(day, input),
-      );
-    },
-
-    async refundOcr(day, input) {
-      return orLocal(
-        () =>
-          shared(day, (state) => {
-            policyRefundOcr(state, input);
-            return { value: undefined, dirty: true };
-          }),
-        () => fallback.refundOcr(day, input),
-      );
-    },
-
-    async peekOcr(day, input) {
-      return orLocal(
-        () => peekShared(day, (state) => policyPeekOcr(state, input)),
-        () => fallback.peekOcr(day, input),
-      );
-    },
-
-    /** Every counter of one day, as the shared key holds them. */
-    async snapshot(day) {
-      return orLocal(
-        async () => {
-          const raw = await link.send("GET", `${prefix}${day}`);
-          return raw ? JSON.parse(raw) : serializeState(day, createState());
-        },
-        () => fallback.snapshot(day),
-      );
-    },
+    get shared() { return healthy; },
+    probe: () => checked(async () => (await link.send("PING")) === "PONG"),
+    reserve: (day, input) => book(day, input, policyReserve),
+    reserveOcr: (day, input) => book(day, input, policyReserveOcr),
+    refund: (day, input) => undo(day, input, policyRefund),
+    refundOcr: (day, input) => undo(day, input, policyRefundOcr),
+    peek: (day, input) => checked(() => peekShared(day, state => policyPeek(state, input))),
+    peekOcr: (day, input) => checked(() => peekShared(day, state => policyPeekOcr(state, input))),
+    snapshot: day => checked(() => peekShared(day, state => serializeState(day, state))),
   };
 }

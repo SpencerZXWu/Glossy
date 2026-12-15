@@ -152,7 +152,7 @@ fn send(event: HookEvent) {
 
 /// Decides what one left button event means and forwards the outcome.
 ///
-/// Called on the hook thread, so it stays short: the click chain is tracked in
+/// Called on the click dispatcher. The click chain is tracked in
 /// a thread local and the decision is sent to the worker thread.
 fn handle_click(click: Click) {
     let (x, y) = (click.x, click.y);
@@ -227,13 +227,24 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
     let worker_state = Arc::clone(&state);
     std::thread::spawn(move || worker(worker_app, worker_state, rx));
 
+    // Window hit tests can block on another application. Keep all of them
+    // outside the Windows callback and preserve the order of presses/releases.
+    let (click_tx, click_rx) = channel::<Click>();
     std::thread::spawn(move || {
+        for click in click_rx {
+            let _ = std::panic::catch_unwind(|| handle_click(click));
+        }
+    });
+    std::thread::spawn(move || loop {
         let reload_app = app.clone();
         let reload_state = Arc::clone(&state);
         let on_reload = move || {
             // The first call means the hook is live; it is also what registers
             // the accelerator, and every later call re-registers it after a
             // settings change.
+            if let Ok(mut error) = reload_state.hook_error.lock() {
+                *error = None;
+            }
             reload_state.hooked.store(true, Ordering::Relaxed);
             hotkey::reload(&reload_state);
             let _ = reload_app.emit("glossy://status", ());
@@ -259,9 +270,18 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
             });
         };
 
-        if let Err(error) = platform::input_hook::run(handle_click, on_reload, on_fire) {
-            state.set_hook_error(error);
-        }
+        let sender = click_tx.clone();
+        let outcome = platform::input_hook::run(
+            move |click| {
+                let _ = sender.send(click);
+            },
+            on_reload,
+            on_fire,
+        );
+        state.hooked.store(false, Ordering::Relaxed);
+        state.set_hook_error(outcome.err().unwrap_or_else(|| "Mouse loop stopped".into()));
+        let _ = app.emit("glossy://status", ());
+        std::thread::sleep(Duration::from_secs(2));
     });
 }
 

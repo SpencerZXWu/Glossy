@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [2.4.1] - 2026-12-15
+
+### Fixed
+
+- Load the shortcut helper in the translation popup so successful results no longer fail while drawing the editable original.
+- Windows now retries the selection listener and renews silent mouse hooks. Window hit tests run outside the hook callback.
+- Shortcut recording rejects duplicate bindings. Composing text and holding a key no longer submit repeated translations.
+- Older quota responses cannot overwrite a newer reading.
+
+### Changed
+
+- The Node relay requires shared counters in production. Redis failures pause paid requests. Daily character budgets include failed attempts. Local OCR has no usage cap. The legacy cloud OCR endpoint is disabled by default. See [deployment notes](server/OPERATIONS.md).
+
 ## [2.4.0] - 2026-10-12
 
 ### Added

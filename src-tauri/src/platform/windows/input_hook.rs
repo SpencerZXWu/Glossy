@@ -7,12 +7,12 @@
 //! fire without one, and the global accelerator rides the same loop — hotkeys
 //! are posted to the thread that registered them.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT,
-    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    CallNextHookEx, GetMessageW, KillTimer, SetTimer, SetWindowsHookExW, UnhookWindowsHookEx, MSG,
+    MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_TIMER,
 };
 
 use super::hotkey;
@@ -34,11 +34,13 @@ struct Handlers {
 }
 
 thread_local! {
+    static ACTIVE: Cell<bool> = const { Cell::new(false) };
     static HANDLERS: RefCell<Option<Handlers>> = const { RefCell::new(None) };
 }
 
 unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code >= 0 {
+        ACTIVE.set(true);
         let message = wparam.0 as u32;
         if message == WM_LBUTTONDOWN || message == WM_LBUTTONUP {
             vitals::hook_event();
@@ -99,8 +101,13 @@ pub fn run(
         // The handle is kept alive for the lifetime of the message loop, and
         // given back when the loop ends: a hook left installed would keep this
         // module on the stack of every click of the desktop.
-        let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), None, 0)
+        let mut hook = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), None, 0)
             .map_err(|error| format!("could not install the mouse hook: {error}"))?;
+        let timer = SetTimer(None, 0, 5000, None);
+        if timer == 0 {
+            let _ = UnhookWindowsHookEx(hook);
+            return Err("could not start mouse hook watchdog".into());
+        }
         vitals::hook_installed();
 
         hotkey::register_loop_thread();
@@ -108,7 +115,27 @@ pub fn run(
 
         let mut message = MSG::default();
         // A message loop is required for low level hooks to be delivered.
-        while GetMessageW(&mut message, None, 0, 0).as_bool() {
+        loop {
+            let status = GetMessageW(&mut message, None, 0, 0).0;
+            if status <= 0 {
+                break;
+            }
+            if message.message == WM_TIMER && message.wParam.0 == timer {
+                // Windows silently drops slow hooks. Replace only after a quiet
+                // interval, keeping the old registration if installation fails.
+                if !ACTIVE.replace(false) {
+                    match SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_hook), None, 0) {
+                        Ok(next) => {
+                            let _ = UnhookWindowsHookEx(hook);
+                            hook = next;
+                            vitals::hook_uninstalled();
+                            vitals::hook_installed();
+                        }
+                        Err(error) => crate::log::note!("glossy: hook refresh failed: {error}"),
+                    }
+                }
+                continue;
+            }
             if message.message == hotkey::WM_RELOAD {
                 guarded("reloading the accelerator", || {
                     with_handlers(|handlers| (handlers.reload)())
@@ -121,6 +148,7 @@ pub fn run(
             }
         }
 
+        let _ = KillTimer(None, timer);
         let _ = UnhookWindowsHookEx(hook);
         vitals::hook_uninstalled();
     }

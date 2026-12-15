@@ -364,7 +364,7 @@
     "panel.demo": "Translate",
     "panel.ocr": "Screenshot translation",
     "ocr.panelHint":
-      "Press the shortcut below, or the button, and the screen freezes; drag a rectangle over the text you want to read and it is translated in the usual popup. Escape, a right click or a rectangle that selects nothing cancels.",
+      "Drag to select text. Recognition runs locally with no usage limit. Only translating through the shared cloud service uses your allowance. Press Esc or right-click to cancel.",
     "ocr.run": "Take a screenshot",
     "ocr.shortcut": "The shortcut works in every program, without opening this window first.",
 
@@ -964,7 +964,7 @@
     "panel.demo": "翻译",
     "panel.ocr": "截图翻译",
     "ocr.panelHint":
-      "按下下面的快捷键或按钮后屏幕会冻结，用鼠标框选要识别的文字，识别结果会用平时的翻译弹窗给出。按 Esc、点右键或框选为空都会取消。",
+      "使用快捷键或下方按钮框选文字。截图在本机识别，不限次数。只有点击翻译并使用公共云翻译时才消耗字符额度。按 Esc 或右键取消。",
     "ocr.run": "截取屏幕",
     "ocr.shortcut": "该快捷键在任何程序中都有效，无须先打开本窗口。",
 

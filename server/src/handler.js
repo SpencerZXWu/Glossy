@@ -1,3 +1,4 @@
+import { available } from "./policy.js";
 /**
  * The HTTP surface. Kept free of Worker globals so `node --test` can drive it
  * with an in-memory store and a stubbed upstream.
@@ -51,23 +52,27 @@ function limitsFrom(env) {
     const value = Number.parseInt(env[name] ?? "", 10);
     return Number.isFinite(value) && value >= 0 ? value : fallback;
   };
+  const positive = (name, fallback) => {
+    const value = Number(env[name]);
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+  };
   return {
-    charsPerClient: number("DAILY_CHARS_PER_CLIENT", 20000),
-    charsPerIp: number("DAILY_CHARS_PER_IP", 30000),
-    // 百度翻译认证版每月 100 万字符，按天摊约 3.3 万；留些余量，别把月额度提前烧完。
-    // 换成大模型上游时这个上限更要紧，按量计费的额度不像免费额度那样能重来。
-    charsTotal: number("DAILY_CHARS_TOTAL", 30000),
+    ocrDaily: number("DAILY_OCR_REQUESTS", 0),
+    paidRequests: number("DAILY_PAID_REQUESTS", 0),
+    charsPerClient: positive("DAILY_CHARS_PER_CLIENT", 10000),
+    charsPerIp: positive("DAILY_CHARS_PER_IP", 15000),
+    charsTotal: positive("DAILY_CHARS_TOTAL", 15000),
     maxCharsPerRequest: number("MAX_CHARS_PER_REQUEST", 2000),
     requestsPerMinute: number("MAX_REQUESTS_PER_MINUTE", 30),
     // Reading a picture costs the operator one call whatever is on it, so it is
     // booked as a fixed number of characters: that keeps OCR inside the same
     // daily allowance as everything else, and keeps it from being a free way to
     // spend the upstream account's quota.
-    ocrCharsPerRequest: number("OCR_CHARS_PER_REQUEST", 100),
+    ocrCharsPerRequest: positive("OCR_CHARS_PER_REQUEST", 100),
     // 截图识别的上游是按次计费的月额度（腾讯云通用印刷体识别每月 1000 次），
     // 字符额度管不住它：一张图不管内容多少都算一次调用，所以要按次、按用户、
     // 按整月来限制，免得一个用户一个下午就把整个账号的月度额度用光。
-    ocrPerClientMonth: number("OCR_PER_CLIENT_MONTH", 100),
+    ocrPerClientMonth: number("OCR_PER_CLIENT_MONTH", 50),
     maxImageBytes: number("MAX_IMAGE_BYTES", 3 * 1024 * 1024),
   };
 }
@@ -110,6 +115,15 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
   }
 
   return async function handle(request) {
+    try {
+      return await dispatch(request);
+    } catch (error) {
+      if (error?.code !== "quota_unavailable") throw error;
+      return fail(503, "quota_unavailable", "共享计数暂不可用，请切换到自备密钥或离线翻译。");
+    }
+  };
+
+  async function dispatch(request) {
     const url = new URL(request.url);
     const route = routeOf(url.pathname);
     const at = now();
@@ -118,22 +132,28 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
     const minute = Math.floor(at / 60000);
     const ipHash = await hashIp(request.headers.get("CF-Connecting-IP"), config.IP_SALT || "");
 
+    // Legacy clients only. Local recognition never reaches the relay.
+    const ocrPaused = setting("ENABLE_LEGACY_OCR") !== "1" || setting("OCR_PAUSED") === "1";
+    const paused = setting("CLOUD_PAUSED") === "1";
+    const missing = setting("REQUIRE_SHARED") === "1" && !store.probe && !store.shared;
     if (route === "/v1/health") {
       if (request.method !== "GET") return fail(405, "method_not_allowed", "只支持 GET。");
       return json({
         ok: true,
         service: "glossy-cloud",
+        paused,
+        ocrPaused,
         day,
         configured: Boolean(upstream.configured),
-        ocr: Boolean(upstream.ocrConfigured),
-        ocrVendor: upstream.ocrVendor || null,
+        ocr: !paused && !missing && !ocrPaused && Boolean(upstream.ocrConfigured),
+        ocrVendor: ocrPaused ? null : upstream.ocrVendor || null,
         vendors: upstream.vendors || [],
         // Whether the allowance this deployment metters is one set of numbers
         // for the whole deployment or one per instance. It is not a secret and
         // it is not a setting a reader can look up: the only honest way to say
         // "this deployment has no shared store" is to answer it here.
         counters: {
-          shared: store.shared === true,
+          shared: store.probe ? await store.probe().catch(() => false) : store.shared === true,
         },
         // What this deployment says about the builds it serves. None of it is a
         // secret — an App sees the effect of these in the answers it gets — and
@@ -149,12 +169,18 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
       });
     }
 
+    if ((paused && ["/v1/translate", "/v1/ocr", "/v1/dict", "/v1/rates"].includes(route)) ||
+        (route === "/v1/ocr" && ocrPaused)) {
+      return fail(503, "cloud_paused", "公共服务已暂停，请使用自备密钥或离线功能。");
+    }
+    if (missing) return fail(503, "quota_unavailable", "公共服务等待配置共享计数，请使用自备密钥或离线功能。");
+
     if (route === "/v1/quota") {
       if (request.method !== "GET") return fail(405, "method_not_allowed", "只支持 GET。");
       const clientId = url.searchParams.get("client") || "";
       if (!CLIENT_ID.test(clientId)) return fail(400, "invalid_request", "缺少或非法的客户端标识。");
       const usage = await store.peek(day, { clientId, ipHash });
-      const readings = await ocrStore.peekOcr(month, { clientId });
+      const readings = ocrPaused ? null : await ocrStore.peekOcr(month, { clientId });
       return json({
         ok: true,
         day,
@@ -165,21 +191,21 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
           charsTotal: limits.charsTotal,
           maxCharsPerRequest: limits.maxCharsPerRequest,
           requestsPerMinute: limits.requestsPerMinute,
-          ocrCharsPerRequest: limits.ocrCharsPerRequest,
-          ocrPerClientMonth: limits.ocrPerClientMonth,
+          ...(!ocrPaused && { ocrCharsPerRequest: limits.ocrCharsPerRequest, ocrPerClientMonth: limits.ocrPerClientMonth }),
           maxImageBytes: limits.maxImageBytes,
         },
-        usage: { ...usage, ocrMonth: readings.requests },
-        remaining: Math.max(0, limits.charsPerClient - usage.client),
+        usage: { client: usage.client, ip: usage.ip, total: usage.total, ...(readings && { ocrMonth: readings.requests }) },
+        remaining: paused ? 0 : available(usage, limits),
         // False on a deployment of several instances with no shared store: the
         // numbers are one instance's, so two questions can be answered by two
         // different sets of them. The App says so beside the number rather than
         // letting the line change under the reader.
         shared: store.shared === true,
-        remainingOcrMonth:
-          limits.ocrPerClientMonth > 0
+        ...(readings && {
+          remainingOcrMonth: paused ? 0 : limits.ocrPerClientMonth > 0
             ? Math.max(0, limits.ocrPerClientMonth - readings.requests)
             : null,
+        }),
       });
     }
 
@@ -201,8 +227,8 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
           day,
           month,
           dayCounters: await store.snapshot(day),
-          monthCounters: await ocrStore.snapshot(month),
-          limits,
+          monthCounters: ocrPaused ? null : await ocrStore.snapshot(month),
+          limits: ocrPaused ? { ...limits, ocrPerClientMonth: 0 } : limits,
           now: at,
           shared: store.shared === true,
         }),
@@ -331,7 +357,13 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
       // Same allowance as a translation, booked before the call so a screenshot
       // cannot be used to spend the upstream account outside the daily limits.
       const chars = limits.ocrCharsPerRequest;
-      const reserved = await store.reserve(day, { clientId, ipHash, chars, limits, now: at, minute });
+      let reserved;
+      try {
+        reserved = await store.reserve(day, { clientId, ipHash, chars, limits, now: at, minute, ocr: true });
+      } catch (error) {
+        await ocrStore.refundOcr(month, { clientId });
+        throw error;
+      }
       if (!reserved.ok) {
         await ocrStore.refundOcr(month, { clientId });
         return fail(429, reserved.code, reserved.message, {
@@ -345,14 +377,18 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
       try {
         result = await upstream.ocr({ image, language });
       } catch (error) {
-        await store.refund(day, { clientId, ipHash, chars });
-        await ocrStore.refundOcr(month, { clientId });
+        await Promise.all([
+          store.refund(day, { clientId, ipHash, chars }),
+          ocrStore.refundOcr(month, { clientId }),
+        ]);
         return fail(502, "upstream_error", `识图服务调用失败：${error}`);
       }
 
       if (!result.ok) {
-        await store.refund(day, { clientId, ipHash, chars });
-        await ocrStore.refundOcr(month, { clientId });
+        await Promise.all([
+          store.refund(day, { clientId, ipHash, chars }),
+          ocrStore.refundOcr(month, { clientId }),
+        ]);
         const status =
           result.code === "not_configured" ? 503 : result.code === "no_text" ? 422 : result.code === "upstream_limit" ? 429 : 502;
         // The vendor's own error code rides along: a refusal that maps onto a
@@ -473,5 +509,5 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
       usage: { client: reserved.used, remaining: reserved.remaining },
       ...(notice ? { notice } : {}),
     });
-  };
+  }
 }

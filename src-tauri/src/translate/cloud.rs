@@ -513,7 +513,14 @@ fn problem(data: &serde_json::Value, status: reqwest::StatusCode) -> Failure {
         .trim();
 
     let message = match code {
-        "client_quota_exceeded" | "ip_quota_exceeded" | "global_quota_exceeded" => {
+        "cloud_paused" | "quota_unavailable" => {
+            "Public translation is unavailable. Choose a personal API key or an offline service."
+                .to_string()
+        }
+        "client_quota_exceeded"
+        | "ip_quota_exceeded"
+        | "global_quota_exceeded"
+        | "daily_request_cap" => {
             "The free cloud translation quota for today is used up. It starts over at 00:00 UTC."
                 .to_string()
         }

@@ -104,7 +104,6 @@
     cloudQuota: $("cloudQuota"),
     cloudQuotaRefresh: $("cloudQuotaRefresh"),
     cloudQuotaDemo: $("cloudQuotaDemo"),
-    cloudQuotaOcr: $("cloudQuotaOcr"),
     confirm: $("confirm"),
     confirmTitle: $("confirmTitle"),
     confirmBody: $("confirmBody"),
@@ -398,8 +397,6 @@
   let demoTicket = 0;
   /** Sample text the card box is filled with until the user types something. */
   let sampleText = "";
-  /** Translations the backend remembers, newest first. */
-  let history = [];
   /** The words and sentences the user kept, newest first. */
   let vocabulary = [];
   /** Kept entries whose translation the self-test has already given away. */
@@ -981,91 +978,7 @@
     return offeredServices().indexOf(wanted) === -1 ? "cloud-baidu" : wanted;
   }
 
-  /**
-   * Every page that shows today's allowance.
-   *
-   * The allowance belongs to the server rather than to a page, so the same line
-   * is written on all three at once — the Language page it has always been on,
-   * and the two pages a translation is actually started from, which is where a
-   * reader wants to see what is left before spending it.
-   */
-  function quotaLines() {
-    return [els.cloudQuota, els.cloudQuotaDemo, els.cloudQuotaOcr].filter(Boolean);
-  }
-
-  /** Writes one line of text on every page that shows the allowance. */
-  function showQuota(text, tone) {
-    quotaLines().forEach((line) => {
-      if (tone) line.setAttribute("data-tone", tone);
-      else line.removeAttribute("data-tone");
-      line.textContent = text;
-    });
-  }
-
-  /** When the allowance was last asked for, so a page change does not ask again. */
-  let quotaAskedAt = 0;
-
-  /** How long an answer stands before the server is asked for another one. */
-  const QUOTA_STALE_MS = 20000;
-
-  /**
-   * Fetches the allowance again whenever the shared server comes into view.
-   *
-   * A deployment of several instances with no shared store can answer two
-   * questions with two sets of numbers, so asking on every page change and every
-   * glance at the window means watching the same line move for no reason. An
-   * answer younger than the window above is shown again rather than asked for
-   * again; once it has gone stale the next look asks, because then the number has
-   * had time to really change.
-   */
-  function syncChannelQuota() {
-    if (!cloudQuotaVisible()) {
-      showQuota("");
-      return;
-    }
-    if (quotaAskedAt > 0 && Date.now() - quotaAskedAt < QUOTA_STALE_MS) return;
-    refreshCloudQuota();
-  }
-
-  /**
-   * Shows what the cloud provider still allows today.
-   *
-   * The allowance lives on the server, so it is asked for whenever the window
-   * opens or another service is chosen; a server that cannot be reached says so
-   * in the same line instead of blocking the rest of the window. Which server is
-   * asked is decided by the backend, which carries the address it was built with.
-   */
-  async function refreshCloudQuota() {
-    showQuota(Glossy.i18n.t("cloud.quota.checking"));
-    try {
-      const quota = await Glossy.invoke("cloud_status", {});
-      if (!cloudQuotaVisible()) return;
-      quotaAskedAt = Date.now();
-      const used = quota.used || 0;
-      const limit = quota.limit || 0;
-      const remaining = quota.remaining === undefined ? Math.max(0, limit - used) : quota.remaining;
-      // A deployment of several instances with no shared store counts in each
-      // of them and answers with whichever copy took the call. The number says
-      // so instead of letting the reader watch it change between two looks.
-      const note = quota.shared === false ? ` ${Glossy.i18n.t("cloud.quota.perInstance")}` : "";
-      if (remaining > 0) {
-        showQuota(
-          Glossy.i18n.t("cloud.quota.remaining", remaining.toLocaleString(), limit.toLocaleString()) +
-            note
-        );
-      } else {
-        showQuota(Glossy.i18n.t("cloud.quota.used", limit.toLocaleString()) + note, "bad");
-      }
-    } catch (error) {
-      if (!cloudQuotaVisible()) return;
-      showQuota(Glossy.errorMessage(error), "bad");
-    }
-  }
-
-  /** Whether the shared server — and therefore its allowance — is on screen. */
-  function cloudQuotaVisible() {
-    return isCloudService(els.service.value);
-  }
+  const { syncChannelQuota, refreshCloudQuota, cloudQuotaVisible } = Glossy.createQuotaPanel(els, isCloudService);
 
   /** Whether the page that shows the text recognition engine is on screen. */
   function ocrEngineVisible() {
@@ -1962,134 +1875,8 @@
     scheduleSave();
   }
 
-  /** Reads the history the backend keeps and shows it. */
-  async function loadHistory() {
-    try {
-      history = (await Glossy.invoke("history_list")) || [];
-    } catch (error) {
-      history = [];
-    }
-    renderHistory();
-  }
-
-  /** The entries that match what the search box holds. */
-  function matchingHistory() {
-    const needle = els.historySearch.value.trim().toLowerCase();
-    if (!needle) return history;
-    return history.filter((entry) => {
-      const result = entry.result || {};
-      return (
-        String(result.sourceText || "").toLowerCase().includes(needle) ||
-        String(result.translation || "").toLowerCase().includes(needle)
-      );
-    });
-  }
-
-  function historyButton(labelKey, svg, onClick) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "history-button";
-    button.title = Glossy.i18n.t(labelKey);
-    button.setAttribute("aria-label", button.title);
-    button.innerHTML = svg;
-    button.addEventListener("click", (event) => {
-      // The click would otherwise reach the entry and reopen it.
-      event.stopPropagation();
-      onClick();
-    });
-    return button;
-  }
-
-  /** Draws the history the backend keeps, keeping the keyboard on its row. */
-  function renderHistory() {
-    redrawing(drawHistory);
-  }
-
-  function drawHistory() {
-    const entries = matchingHistory();
-    els.historyList.innerHTML = "";
-
-    entries.forEach((entry) => {
-      const result = entry.result || {};
-      const item = document.createElement("li");
-      item.className = "history-item";
-      item.tabIndex = 0;
-      item.setAttribute("role", "listitem");
-      item.title = Glossy.i18n.t("history.open");
-      // Which entry the row is, so the keyboard can find it again after the
-      // list is drawn again.
-      item.dataset.id = String(entry.id);
-
-      const body = document.createElement("div");
-      body.className = "history-body";
-      const source = document.createElement("div");
-      source.className = "history-source";
-      source.textContent = result.sourceText || "";
-      const translation = document.createElement("div");
-      translation.className = "history-translation";
-      translation.textContent = result.translation || "";
-      const meta = document.createElement("div");
-      meta.className = "history-meta";
-      meta.textContent = [
-        Glossy.i18n.providerName(result.provider),
-        new Date(Number(entry.at) * 1000).toLocaleString(),
-      ].join(" · ");
-      body.append(source, translation, meta);
-
-      const actions = document.createElement("div");
-      actions.className = "history-actions";
-      const kept = keptIn(result) !== null;
-      const star = historyButton(
-        kept ? "history.unstar" : "history.star",
-        STAR_ICON,
-        () => toggleKept(result),
-      );
-      if (kept) star.dataset.state = "on";
-      actions.append(
-        star,
-        historyButton("history.copy", COPY_ICON, async () => {
-          await Glossy.invoke("copy_text", { text: String(result.translation || "") }).catch(
-            () => false,
-          );
-          showToast(Glossy.i18n.t("toast.copied"));
-        }),
-        historyButton("history.remove", REMOVE_ICON, async () => {
-          await Glossy.invoke("history_remove", { id: entry.id }).catch(() => null);
-          await loadHistory();
-        }),
-      );
-      // The star and the two buttons belong to this entry, which is how the
-      // keyboard finds the one it was on when the list is drawn again.
-      for (const button of actions.children) button.dataset.id = String(entry.id);
-
-      const open = () => Glossy.invoke("history_reopen", { id: entry.id }).catch(() => null);
-      item.addEventListener("click", open);
-      item.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          open();
-        }
-      });
-
-      item.append(body, actions);
-      els.historyList.appendChild(item);
-    });
-
-    els.historyList.hidden = entries.length === 0;
-    els.historyCount.textContent = history.length
-      ? Glossy.i18n.t(
-          entries.length === history.length ? "history.count" : "history.matching",
-          entries.length,
-          history.length,
-        )
-      : Glossy.i18n.t("history.empty");
-  }
-
-  async function clearHistory() {
-    await Glossy.invoke("history_clear").catch(() => null);
-    await loadHistory();
-    showToast(Glossy.i18n.t("history.cleared"));
-  }
+  const { loadHistory, renderHistory, historyButton, clearHistory } =
+    Glossy.createHistoryPanel({ els, redrawing, keptIn, toggleKept, showToast, STAR_ICON, COPY_ICON, REMOVE_ICON });
 
   /** Reads the wordbook the backend keeps and shows it. */
   async function loadVocabulary() {
@@ -2700,141 +2487,11 @@
     }
   }
 
-  function showHotkey(row, status) {
-    // A recording owns the line while it is running: the event that ends it
-    // writes the verdict, and the registration behind it follows a moment later.
-    if (row.recording) return;
-    // A combination the window handles itself is not registered with Windows, so
-    // there is no verdict to report: its line says what the key does instead.
-    if (row.local) {
-      setHotkeyHint(
-        row,
-        "",
-        Glossy.i18n.t("hotkey.values.confirm", Glossy.keycombo.spec(row.saved)),
-      );
-      return;
-    }
-    const reported = ((status && status.hotkeys) || []).find(
-      (entry) => entry && entry.slot === row.name,
-    );
-    if (reported && reported.spec) {
-      setHotkeyHint(row, "ok", Glossy.i18n.t(row.active, reported.spec));
-    } else if (reported && reported.error) {
-      setHotkeyHint(row, "bad", reported.error);
-    } else {
-      setHotkeyHint(row, "", Glossy.i18n.t("hotkey.none"));
-    }
-  }
-
-  function showHotkeys(status) {
-    for (const row of HOTKEYS) showHotkey(row, status);
-  }
-
-  function setHotkeyHint(row, tone, text) {
-    if (tone) row.hint.dataset.tone = tone;
-    else delete row.hint.dataset.tone;
-    row.hint.textContent = text;
-  }
-
-  /** Keeps the field's placeholder and the record button in the set language. */
-  function syncHotkeyLabels(row) {
-    row.input.placeholder = Glossy.i18n.t(row.recording ? "hotkey.press" : "hotkey.empty");
-    row.record.textContent = Glossy.i18n.t(row.recording ? "hotkey.cancel" : "hotkey.record");
-  }
-
-  function syncAllHotkeyLabels() {
-    for (const row of HOTKEYS) syncHotkeyLabels(row);
-  }
-
-  function startHotkey(row) {
-    if (row.recording) return;
-    // Two recorders listening at once would fight over the same keystrokes.
-    for (const other of HOTKEYS) if (other !== row) cancelHotkey(other);
-    row.recording = true;
-    row.input.value = "";
-    row.input.dataset.recording = "true";
-    syncHotkeyLabels(row);
-    setHotkeyHint(row, "", Glossy.i18n.t("hotkey.press"));
-    row.input.focus();
-  }
-
-  /** Leaves recording mode and puts the stored combination back on screen. */
-  function stopHotkey(row) {
-    row.recording = false;
-    delete row.input.dataset.recording;
-    row.input.value = row.saved;
-    syncHotkeyLabels(row);
-  }
-
-  function cancelHotkey(row) {
-    stopHotkey(row);
-    showHotkey(row, lastStatus);
-  }
-
-  /** Reads a combination off a keypress and hands it to the backend. */
-  function recordHotkey(row, event) {
-    if (event.key === "Escape" && !event.altKey && !event.metaKey) {
-      event.preventDefault();
-      cancelHotkey(row);
-      return;
-    }
-
-    // Tab is how the keyboard leaves a field, and a recorder that swallowed it
-    // would hold the keyboard for good - the field is reached by Tab in the
-    // first place, and focusing it is what starts the recording. Plain Tab and
-    // Shift+Tab leave it unchanged; a modified one is still a combination to
-    // record, so `Ctrl+Tab` and `Ctrl+Shift+Tab` are still spelled out here.
-    if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
-      cancelHotkey(row);
-      return;
-    }
-
-    event.preventDefault();
-    const read = Glossy.keycombo.capture(event);
-    if (read.problem === "modifiers") {
-      setHotkeyHint(row, "", Glossy.i18n.t("hotkey.press"));
-      return;
-    }
-    if (read.problem === "unknown") {
-      setHotkeyHint(row, "bad", Glossy.i18n.t("hotkey.unsupported", read.key || "?"));
-      return;
-    }
-    if (read.problem === "nomod") {
-      setHotkeyHint(row, "bad", Glossy.i18n.t("hotkey.hold"));
-      return;
-    }
-
-    const clash = Glossy.keycombo.conflict(read.spec);
-    if (clash === "blocked") {
-      stopHotkey(row);
-      setHotkeyHint(row, "bad", Glossy.i18n.t("hotkey.blocked", read.spec));
-      return;
-    }
-
-    row.saved = read.spec;
-    // A combination this window answers to itself takes effect at once: the box
-    // below is listening for it, and a reader who just recorded one will try it
-    // without saving first.
-    if (row.local) {
-      confirmKey = Glossy.keycombo.spec(read.spec);
+  const { showHotkeys, syncAllHotkeyLabels, startHotkey, cancelHotkey, recordHotkey, stopHotkey, setHotkeyHint } =
+    Glossy.createShortcutPanel(HOTKEYS, () => lastStatus, showToast, scheduleSave, key => {
+      confirmKey = key;
       syncDemoHint();
-      // Two things answering to one key is a state the reader cannot debug:
-      // pressing it would translate *and* do whatever the other one does.
-      const clash = HOTKEYS.some(
-        (other) =>
-          other !== row &&
-          other.saved &&
-          Glossy.keycombo.normalize(other.saved) === Glossy.keycombo.normalize(read.spec),
-      );
-      if (clash) showToast(Glossy.i18n.t("hotkey.taken", read.spec));
-    }
-    stopHotkey(row);
-    setHotkeyHint(row, "", Glossy.i18n.t("hotkey.recorded", read.spec));
-    // The warning outlives the line: the registration that follows replaces it
-    // with the verdict either way.
-    if (clash === "busy") showToast(Glossy.i18n.t("hotkey.busy", read.spec));
-    scheduleSave();
-  }
+    });
 
   async function runDemo(value) {
     const text = String(value || "").trim();

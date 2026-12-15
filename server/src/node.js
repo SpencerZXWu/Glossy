@@ -34,16 +34,6 @@ const clientIpHeaders = (process.env.CLIENT_IP_HEADERS || "")
 
 const upstream = createUpstream(process.env);
 
-/**
- * Where the counters live.
- *
- * With `REDIS_HOST` set they live in one Redis instance that every instance of
- * this function reads and writes, so the allowance is the deployment's rather
- * than the instance's; without it they live in this instance's memory and
- * `/tmp`, as they always did. The file store is kept either way: it is what the
- * counters fall back to when Redis cannot be reached, so a Redis that is down
- * costs accuracy rather than translations.
- */
 function createStores() {
   const fileStore = createFileStore({ file: stateFile });
   const fileOcrStore = createFileStore({ file: stateFile ? `${stateFile}.month` : "" });
@@ -60,8 +50,8 @@ function createStores() {
     password: process.env.REDIS_PASSWORD || "",
   });
   return {
-    day: createRedisStore({ link, fallback: fileStore }),
-    month: createRedisStore({ link, fallback: fileOcrStore }),
+    day: createRedisStore({ link }),
+    month: createRedisStore({ link }),
     where: `redis://${host}:${dbPort}`,
   };
 }
@@ -73,7 +63,7 @@ const handler = createHandler({
   // 截图次数按自然月统计：日度计数每天清零，所以月度计数要另存一个键。
   ocrStore: stores.month,
   upstream,
-  config: process.env,
+  config: { ...process.env, REQUIRE_SHARED: process.env.ALLOW_LOCAL_QUOTA === "1" ? "0" : "1" },
 });
 
 // 截图走 /v1/ocr，正文比其他接口大得多，所以只给这一条路由放宽限制。

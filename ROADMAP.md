@@ -1,4 +1,8 @@
-# Glossy roadmap
+# Glossy 2.4.1 roadmap
+
+Current as of 2026-12-14. See [PLAN.md](PLAN.md) for deployment and desktop acceptance, and [CHANGELOG.md](CHANGELOG.md) for releases since 2.0. The historical roadmap below ends at 2.0.0.
+
+## Archived roadmap through 2.0.0
 
 [English](#en) · [中文](#zh-cn)
 

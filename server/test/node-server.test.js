@@ -46,6 +46,7 @@ async function startGlossy(t, { maxBody } = {}) {
     config: {
       BAIDU_APP_ID: "app",
       BAIDU_KEY: "key",
+      ENABLE_LEGACY_OCR: "1",
       IP_SALT: "salt",
       DAILY_CHARS_PER_CLIENT: "100",
       DAILY_CHARS_PER_IP: "150",
@@ -67,6 +68,8 @@ test("answers /v1/health over real HTTP", async (t) => {
   assert.deepEqual(await response.json(), {
     ok: true,
     service: "glossy-cloud",
+    paused: false,
+    ocrPaused: false,
     day: "2025-09-01",
     configured: true,
     ocr: true,

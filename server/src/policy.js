@@ -24,7 +24,7 @@ export function usageKey(scope, id) {
 
 /** Returns a copy: the caller must not alias the object the state keeps. */
 export function readUsage(state, scope, id) {
-  const row = state.usage.get(usageKey(scope, id));
+  const row = state.usage.get(usageKey(scope, id)) ?? state.usage.get(usageKey(scope, OVERFLOW_ID));
   return { chars: row?.chars ?? 0, requests: row?.requests ?? 0 };
 }
 
@@ -39,7 +39,7 @@ function keyFor(state, scope, id, maxBuckets) {
 }
 
 function add(state, scope, id, chars, maxBuckets) {
-  const key = keyFor(state, scope, id, maxBuckets);
+  const key = scope === TOTAL_SCOPE ? usageKey(scope, id) : keyFor(state, scope, id, maxBuckets);
   const current = state.usage.get(key) ?? { chars: 0, requests: 0 };
   current.chars += chars;
   current.requests += 1;
@@ -52,6 +52,7 @@ export function peek(state, { clientId, ipHash }) {
     client: readUsage(state, "client", clientId).chars,
     ip: readUsage(state, "ip", ipHash).chars,
     total: readUsage(state, TOTAL_SCOPE, TOTAL_ID).chars,
+    ...(state.usage.has("budget|all") ? { budget: readUsage(state, "budget", "all") } : {}),
   };
 }
 
@@ -59,7 +60,7 @@ export function peek(state, { clientId, ipHash }) {
  * Books `chars` characters. Every check happens before anything is written, so
  * a rejected request leaves the counters untouched.
  */
-export function reserve(state, { clientId, ipHash, chars, limits, now, minute }) {
+export function reserve(state, { clientId, ipHash, chars, limits, now, minute, ocr = false }) {
   const maxBuckets = limits.maxTrackedBuckets ?? 5000;
 
   if (limits.requestsPerMinute > 0) {
@@ -81,10 +82,20 @@ export function reserve(state, { clientId, ipHash, chars, limits, now, minute })
   const ip = readUsage(state, "ip", ipHash);
   const total = readUsage(state, TOTAL_SCOPE, TOTAL_ID);
 
+  // Gross reservations survive refunds. A timeout may still cost money.
+  const gross = readUsage(state, "budget", "all");
+  const budget = Math.max(total.chars, gross.chars);
+  const readings = readUsage(state, "budget", "ocr").requests;
+  if (ocr && limits.ocrDaily && readings >= limits.ocrDaily) {
+    return { ok: false, code: "daily_ocr_cap", message: "今日公共识图次数已用完，请使用本地识图。" };
+  }
+  if (chars > 0 && limits.paidRequests && gross.requests >= limits.paidRequests) {
+    return { ok: false, code: "daily_request_cap", message: "今日公共调用次数已用完，请切换自备密钥或离线翻译。" };
+  }
   const checks = [
     [client.chars, limits.charsPerClient, "client_quota_exceeded", "今天的免费翻译额度用完了，明天再来吧。"],
     [ip.chars, limits.charsPerIp, "ip_quota_exceeded", "这个网络今天的免费翻译额度用完了，明天再来吧。"],
-    [total.chars, limits.charsTotal, "global_quota_exceeded", "今天的公共翻译额度已经用完了，请稍后再来。"],
+    [chars > 0 ? budget : total.chars, limits.charsTotal, "global_quota_exceeded", "今天的公共翻译额度已经用完了，请稍后再来。"],
   ];
   for (const [used, limit, code, message] of checks) {
     if (limit > 0 && used + chars > limit) {
@@ -92,6 +103,10 @@ export function reserve(state, { clientId, ipHash, chars, limits, now, minute })
     }
   }
 
+  if (ocr) state.usage.set("budget|ocr", { chars: 0, requests: readings + 1 });
+  if (chars > 0 && limits.paidRequests !== undefined) {
+    state.usage.set("budget|all", { chars: budget + chars, requests: gross.requests + 1 });
+  }
   add(state, "client", clientId, chars, maxBuckets);
   add(state, "ip", ipHash, chars, maxBuckets);
   add(state, TOTAL_SCOPE, TOTAL_ID, chars, maxBuckets);
@@ -103,8 +118,18 @@ export function reserve(state, { clientId, ipHash, chars, limits, now, minute })
   return {
     ok: true,
     used: client.chars + chars,
-    remaining: limits.charsPerClient > 0 ? Math.max(0, limits.charsPerClient - client.chars - chars) : null,
+    remaining: limits.paidRequests !== undefined ? available(peek(state, { clientId, ipHash }), limits) :
+      limits.charsPerClient > 0 ? Math.max(0, limits.charsPerClient - client.chars - chars) : null,
   };
+}
+
+export function available(usage, limits) {
+  if (limits.paidRequests && usage.budget?.requests >= limits.paidRequests) return 0;
+  return Math.max(0, Math.min(
+    limits.charsPerClient - usage.client,
+    limits.charsPerIp - usage.ip,
+    limits.charsTotal - Math.max(usage.total, usage.budget?.chars ?? 0),
+  ));
 }
 
 /** Gives the characters back when the upstream call did not produce a translation. */
@@ -114,7 +139,7 @@ export function refund(state, { clientId, ipHash, chars }) {
     ["ip", ipHash],
     [TOTAL_SCOPE, TOTAL_ID],
   ]) {
-    const row = state.usage.get(usageKey(scope, id));
+    const row = state.usage.get(usageKey(scope, id)) ?? state.usage.get(usageKey(scope, OVERFLOW_ID));
     if (row) row.chars = Math.max(0, row.chars - chars);
   }
 }
@@ -154,7 +179,7 @@ export function reserveOcr(state, { clientId, limit, maxBuckets }) {
 
 /** Gives a reading back when the picture was never read. */
 export function refundOcr(state, { clientId }) {
-  const row = state.usage.get(usageKey(MONTH_SCOPE, clientId));
+  const row = state.usage.get(usageKey(MONTH_SCOPE, clientId)) ?? state.usage.get(usageKey(MONTH_SCOPE, OVERFLOW_ID));
   if (row) row.requests = Math.max(0, row.requests - 1);
 }
 

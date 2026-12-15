@@ -200,7 +200,7 @@
    */
   function holds(event, spec) {
     const wanted = normalize(spec);
-    if (!wanted || !event) return false;
+    if (!wanted || !event || event.isComposing || event.keyCode === 229 || event.repeat) return false;
     const key = label(event);
     if (!key) return false;
     const held = MODIFIERS.filter(([flag]) => event[flag]).map(([, name]) => name);

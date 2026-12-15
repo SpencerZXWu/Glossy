@@ -92,8 +92,13 @@ async function fakeRedis(t) {
           }
         } else if (verb === "DEL") socket.write(reply(values.delete(args[0]) ? 1 : 0));
         else if (verb === "EVAL") {
-          // The only script the store sends: `EVAL <script> 1 <key> <token>`,
-          // releasing the lock if it is still the one that was taken.
+          if (args[1] === "2") {
+            const [, , lock, key, token, data] = args;
+            const mine = values.get(lock) === token;
+            if (mine) values.set(key, data);
+            socket.write(reply(mine ? 1 : 0));
+            continue;
+          }
           const [key, token] = [args[2], args[3]];
           const mine = values.get(key) === token;
           if (mine) values.delete(key);
@@ -141,7 +146,7 @@ test("two instances of the service share one allowance", async (t) => {
   const db = await fakeRedis(t);
   const first = createRedisStore({ link: linkTo(db) });
   // The numbers are the deployment's own while Redis answers.
-  assert.equal(first.shared, true);
+  assert.equal(first.shared, false);
   const second = createRedisStore({ link: linkTo(db) });
 
   assert.equal((await book(first, { chars: 30 })).ok, true);
@@ -209,27 +214,13 @@ test("a named user authenticates with both halves", async (t) => {
   assert.deepEqual(db.seen[0], ["AUTH", "glossy", "hunter2"]);
 });
 
-test("a Redis that cannot be reached costs accuracy, not translations", async (t) => {
+test("Redis failure refuses new reservations", async (t) => {
   const db = await fakeRedis(t);
   const port = db.port;
   await new Promise((resolve) => db.server.close(resolve));
 
-  const logged = [];
-  const original = console.error;
-  console.error = (line) => logged.push(line);
-  t.after(() => {
-    console.error = original;
-  });
-
   const store = createRedisStore({ link: linkTo({ port }) });
-  const booked = await book(store, { chars: 10 });
-  assert.equal(booked.ok, true, "a translation was refused because Redis was down");
-  assert.equal(booked.remaining, 90);
-  // The counters are this instance's own again, and the log says so exactly once.
-  assert.equal((await store.peek(DAY, { clientId: "client-a" })).client, 10);
-  assert.equal(logged.length, 1);
-  assert.match(logged[0], /共享计数不可用/);
-  // Having fallen back, it no longer speaks for the deployment.
+  await assert.rejects(book(store), { code: "quota_unavailable" });
   assert.equal(store.shared, false);
 });
 
@@ -240,9 +231,7 @@ test("a lock that is never released still answers", async (t) => {
 
   const store = createRedisStore({ link, waitMs: 120 });
   const before = Date.now();
-  const booked = await book(store, { chars: 10 });
-  assert.equal(booked.ok, true);
-  // It waited for the lock rather than walking past it, then counted locally.
+  await assert.rejects(book(store), { code: "quota_unavailable" });
   assert.ok(Date.now() - before >= 100);
   assert.equal(db.values.get("glossy:quota:lock:2025-09-01"), "someone-else");
 });
@@ -285,4 +274,22 @@ test("the counters an old file store left behind are read as they are", async (t
   assert.equal((await store.peek(DAY, { clientId: "client-a" })).client, 40);
   assert.equal((await book(store, { chars: 60 })).ok, true);
   assert.equal((await book(store, { chars: 1 })).ok, false);
+});
+
+test("two simultaneous reservations cannot spend the same last characters", async t => {
+  const db = await fakeRedis(t);
+  const stores = [1, 2].map(() => createRedisStore({ link: linkTo(db) }));
+  const results = await Promise.all(stores.map(store => book(store, { chars: 75 })));
+  assert.equal(results.filter(r => r.ok).length, 1);
+  assert.equal(results.filter(r => r.code === "client_quota_exceeded").length, 1);
+});
+
+test("a writer whose lock expired cannot overwrite another reservation", async () => {
+  const link = { async send(verb, ...args) {
+    if (verb === "SET" && args.includes("NX")) return "OK";
+    if (verb === "GET") return null;
+    if (verb === "EVAL") return 0;
+    throw new Error("unexpected write");
+  }};
+  await assert.rejects(book(createRedisStore({ link })), { code: "quota_unavailable" });
 });

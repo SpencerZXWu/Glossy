@@ -147,3 +147,15 @@ test("works without a file at all", () => {
   assert.equal(book(store).ok, true);
   assert.equal(store.peek(DAY, { clientId: "client-a", ipHash: "ip-a" }).client, 10);
 });
+
+test("late refunds cannot rewind daily or monthly counters", () => {
+  const store = createFileStore();
+  const input = { clientId: "a", ipHash: "ip", chars: 12, limits: LIMITS, now: NOW, minute: 0 };
+  store.reserve(NEXT_DAY, input);
+  store.refund(DAY, input);
+  assert.equal(store.peek(NEXT_DAY, input).total, 12);
+  const month = createFileStore();
+  month.reserveOcr("2026-02", input);
+  month.refundOcr("2026-01", input);
+  assert.equal(month.peekOcr("2026-02", input).requests, 1);
+});

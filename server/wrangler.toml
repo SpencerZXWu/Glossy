@@ -6,20 +6,17 @@ compatibility_date = "2025-09-01"
 # 额度与限流，改完 `npx wrangler deploy` 生效。
 [vars]
 # 单个安装 ID（一台设备）每天最多翻译多少字符。
-DAILY_CHARS_PER_CLIENT = "20000"
+DAILY_CHARS_PER_CLIENT = "10000"
 # 同一个 IP 每天的上限，挡住「换个安装 ID 继续刷」。
-DAILY_CHARS_PER_IP = "30000"
+DAILY_CHARS_PER_IP = "15000"
 # 全局每天的上限，真正的保险丝：别把上游的额度（或钱包）刷爆。
-# 和 `src/handler.js` 里的默认值一致（≈ 百度认证版 100 万字符/月摊到每天）。
-# SCF 那份没配这个变量，用的就是这个默认值，两边不该是两条不同的保险丝。
-DAILY_CHARS_TOTAL = "30000"
+DAILY_CHARS_TOTAL = "15000"
+DAILY_PAID_REQUESTS = "0"
 # 单次请求的字符上限（百度接口本身也在这个量级）。
 MAX_CHARS_PER_REQUEST = "2000"
 # 同一个 IP 每分钟的请求数上限，挡住脚本狂刷。
 MAX_REQUESTS_PER_MINUTE = "30"
-# 截图取字（OCR）另外按「单台设备每月几次」限制，0 表示不限。
-# 默认 100 次，写在 handler.js 里；要改就在这行取消注释（SCF 上放环境变量）。
-# OCR_PER_CLIENT_MONTH = "100"
+ENABLE_LEGACY_OCR = "0"
 
 # 每天的计数放在 Durable Object 里（免费版也能用 SQLite 后端），
 # 而不是 KV：KV 免费额度每天只有 1000 次写入，一翻译就写会很快撞上。

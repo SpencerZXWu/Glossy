@@ -105,6 +105,7 @@ export function buildStats({
     chars: 0,
     requests: 0,
   };
+  const budget = dayCounters?.usage?.["budget|all"];
   const minutes = Object.values(dayCounters?.minutes ?? {});
   const readings = rowsOf(monthCounters?.usage, "client").sort(
     (left, right) => right.requests - left.requests,
@@ -133,7 +134,9 @@ export function buildStats({
       requests: total.requests,
       installations: clients.length,
       addresses: addresses.length,
-      remaining: limits.charsTotal > 0 ? Math.max(0, limits.charsTotal - total.chars) : null,
+      ...(budget ? { budget, paidRequestLimit: limits.paidRequests, ocrAttempts: dayCounters.usage["budget|ocr"]?.requests ?? 0 } : {}),
+      remaining: limits.paidRequests && budget?.requests >= limits.paidRequests ? 0 :
+        limits.charsTotal > 0 ? Math.max(0, limits.charsTotal - Math.max(total.chars, budget?.chars ?? 0)) : null,
       busiestInstallations: top(clients),
       busiestAddresses: top(
         addresses.map((row) => ({ ...row, id: shortAddress(row.id) })),

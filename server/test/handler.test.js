@@ -145,6 +145,7 @@ function setup({
   const config = {
     BAIDU_APP_ID: "app",
     BAIDU_KEY: "key",
+    ENABLE_LEGACY_OCR: "1",
     IP_SALT: "salt",
     DAILY_CHARS_PER_CLIENT: "100",
     DAILY_CHARS_PER_IP: "150",
@@ -622,7 +623,7 @@ test("reports the month's readings and the day's characters apart", async () => 
   assert.equal(body.remainingOcrMonth, 4);
 });
 
-test("a quota report without a month limit has nothing left to report", async () => {
+test("legacy OCR can explicitly omit the monthly limit", async () => {
   const { call } = setup({ env: { OCR_PER_CLIENT_MONTH: "0" } });
   const body = await (await call("/v1/quota?client=install-0001")).json();
   assert.equal(body.remainingOcrMonth, null);
@@ -692,4 +693,33 @@ test("the report answers only to the token the deployment named", async () => {
   // Reading the counters must not move them.
   const again = await (await call("/v1/stats", { headers: { Authorization: "Bearer s3cret" } })).json();
   assert.equal(again.readings.total, 1);
+});
+
+test("paused or unmetered public service never calls a vendor", async () => {
+  for (const env of [{ CLOUD_PAUSED: "1" }, { REQUIRE_SHARED: "1" }]) {
+    const { translate, ocr, calls, ocrCalls, call } = setup({ env });
+    assert.equal((await translate({ text: "hello" })).status, 503);
+    assert.equal((await ocr({})).status, 503);
+    assert.equal(calls.length + ocrCalls.length, 0);
+    assert.equal((await call("/v1/health")).status, 200);
+  }
+});
+
+test("defaults halve translation allowances and disable legacy OCR even with vendor credentials", async () => {
+  const { call, ocr, ocrCalls } = setup({ env: {
+    ENABLE_LEGACY_OCR: undefined, DAILY_CHARS_PER_CLIENT: undefined,
+    DAILY_CHARS_PER_IP: undefined, DAILY_CHARS_TOTAL: undefined,
+  } });
+  const health = await (await call("/v1/health")).json();
+  assert.equal(health.ocr, false);
+  assert.equal(health.ocrVendor, null);
+  assert.equal((await ocr({})).status, 503);
+  assert.equal(ocrCalls.length, 0);
+  const quota = await (await call("/v1/quota?client=install-0001")).json();
+  assert.equal(quota.limits.charsPerClient, 10000);
+  assert.equal(quota.limits.charsPerIp, 15000);
+  assert.equal(quota.limits.charsTotal, 15000);
+  assert.equal(quota.remaining, 10000);
+  assert.equal(quota.remainingOcrMonth, undefined);
+  assert.equal(quota.limits.ocrPerClientMonth, undefined);
 });

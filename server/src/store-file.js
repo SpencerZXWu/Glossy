@@ -65,7 +65,8 @@ export function createFileStore({ file = "" } = {}) {
     }
   }
 
-  return {    /**
+  return {
+    /**
      * Whether these counters are the deployment's own.
      *
      * They are not: this store counts in one process and one file, so a
@@ -73,14 +74,15 @@ export function createFileStore({ file = "" } = {}) {
      * report says so rather than pretending, because a number that moves when it
      * is asked twice for the same thing is worse than a number that is explained.
      */
-    shared: false,    reserve(nextDay, input) {
+    shared: false,
+    reserve(nextDay, input) {
       sync(nextDay);
       const result = policyReserve(state, input);
       if (result.ok) save();
       return result;
     },
     refund(nextDay, input) {
-      sync(nextDay);
+      if (day !== nextDay) return;
       policyRefund(state, input);
       save();
     },
@@ -95,7 +97,7 @@ export function createFileStore({ file = "" } = {}) {
       return result;
     },
     refundOcr(nextDay, input) {
-      sync(nextDay);
+      if (day !== nextDay) return;
       policyRefundOcr(state, input);
       save();
     },

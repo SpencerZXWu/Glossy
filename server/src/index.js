@@ -14,6 +14,7 @@ function makeStore(env, prefix = "") {
   const stub = (key) => env.QUOTA.get(env.QUOTA.idFromName(`${prefix}${key}`));
 
   return {
+    shared: true,
     reserve: (key, input) => stub(key).reserve(input),
     refund: (key, input) => stub(key).refund(input),
     peek: (key, input) => stub(key).peek(input),

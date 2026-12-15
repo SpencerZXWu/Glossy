@@ -156,3 +156,9 @@ test("capture and conflict agree on what was pressed", () => {
   const read = keycombo.capture(press("Delete", { ctrl: true, alt: true }));
   assert.equal(keycombo.conflict(read.spec), "blocked");
 });
+
+test("composition and held keys cannot submit text", () => {
+  for (const flags of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
+    assert.equal(keycombo.holds({ ...press("Enter", { ctrl: true }), ...flags }, "Ctrl+Enter"), false);
+  }
+});

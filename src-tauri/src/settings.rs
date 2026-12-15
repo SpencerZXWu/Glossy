@@ -469,7 +469,10 @@ pub fn confirm_key(value: &str) -> String {
         .collect();
     // A combination names a key at the end and modifiers before it: two parts at
     // least, and the last one is not itself a modifier.
-    if parts.len() < 2 {
+    if parts.len() < 2
+        || text.split('+').any(|p| p.trim().is_empty())
+        || crate::platform::hotkey::parse(text).is_err()
+    {
         return DEFAULT_CONFIRM_KEY.to_string();
     }
     let last = parts[parts.len() - 1];
@@ -479,7 +482,7 @@ pub fn confirm_key(value: &str) -> String {
     {
         return DEFAULT_CONFIRM_KEY.to_string();
     }
-    let held = parts[..parts.len() - 1].iter().any(|part| {
+    let held = parts[..parts.len() - 1].iter().all(|part| {
         CONFIRM_MODIFIERS
             .iter()
             .any(|name| name.eq_ignore_ascii_case(part))
@@ -1325,6 +1328,9 @@ mod tests {
             "Ctrl++",
             "+Enter",
             "Enter+Ctrl",
+            "Ctrl+NoSuchKey",
+            "Ctrl+A+B",
+            "Ctrl++Enter",
         ] {
             assert_eq!(
                 confirm_key(value),

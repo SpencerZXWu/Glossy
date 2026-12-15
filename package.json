@@ -1,13 +1,13 @@
 {
   "name": "glossy",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "description": "Glossy - a lightweight select-to-translate desktop app built with Tauri",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
     "tauri": "tauri",
-    "test": "node --test",
+    "test": "node --test tests/*.test.js",
     "icon": "tauri icon assets/icon.png"
   },
   "devDependencies": {

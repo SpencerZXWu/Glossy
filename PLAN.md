@@ -1,4 +1,26 @@
-# Glossy — what comes next
+# Glossy 2.4.1 交接计划
+
+更新于 2026-12-14。Windows 客户端和服务端独立发布。
+
+## 上线前
+
+- 线上健康检查仍返回 shared=false。先暂停公共付费入口，再按[操作手册](server/OPERATIONS.md)部署。没有共享计数时保持关闭。
+- 通过预发布 Redis 做真实并发和断线测试。当前自动化测试使用本地 Redis 协议模拟服务。
+- 按[桌面回归清单](docs/reports/2.4.1.md)测试锁屏、休眠、多屏、剪贴板和真实划词。
+- 保持桌面端免费，不接入会员支付。OCR 仅在本机运行，不限次。观察公共翻译的每日用量和耗尽时间。
+
+## 已完成的本地改动
+
+- 共享额度写入时校验锁的所有权，计数异常暂停请求，跨日和跨月的退款不再清空新周期。
+- 旧云 OCR 默认关闭。公共翻译可单独暂停。个人退款与全站预扣预算分开记录。
+- 划词线程分离窗口检查，增加钩子重装、消息循环重试与辅助功能请求超时。
+- 独立的用量、历史、快捷键模块。CI 分开测试客户端和服务端。
+
+---
+
+## 2026-10-12 历史记录（以下状态已过期，不用于部署）
+
+### Glossy — what comes next
 
 Written 2026-10-12, with the tree on 2.2.1. [ROADMAP.md](./ROADMAP.md) says how the
 project got here and stops at v2.0.0; this file is the forward list, in the order it

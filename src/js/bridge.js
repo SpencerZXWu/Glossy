@@ -469,7 +469,7 @@
         // The preview has no server behind it, so it reports a plausible day.
         // One instance's own counters, which is what a deployment without a
         // shared store has: the line says so, the way the real one would.
-        return { used: 1234, limit: 30000, remaining: 28766, shared: false };
+        return { used: 1234, limit: 10000, remaining: 8766, shared: false };
       case "running_apps":
         return [
           { name: "explorer.exe", title: "File Explorer" },
@@ -603,19 +603,19 @@
           month: "2026-10",
           generatedAt: "2026-10-11T09:41:00.000Z",
           limits: {
-            charsPerClient: 20000,
-            charsPerIp: 30000,
-            charsTotal: 30000,
+            charsPerClient: 10000,
+            charsPerIp: 15000,
+            charsTotal: 15000,
             maxCharsPerRequest: 2000,
             requestsPerMinute: 30,
-            ocrPerClientMonth: 100,
+            ocrPerClientMonth: 0,
           },
           today: {
             chars: 11742,
             requests: 96,
             installations: 6,
             addresses: 4,
-            remaining: 18258,
+            remaining: 3258,
             busiestInstallations: [
               { id: "9f21c0b4a7e5d318", chars: 5120, requests: 38 },
               { id: "4c8ba1f2d90e67ab", chars: 3084, requests: 22 },
@@ -628,16 +628,7 @@
             ],
             rate: { trackedMinutes: 2, requests: 7 },
           },
-          readings: {
-            total: 18,
-            installations: 4,
-            perInstallation: 100,
-            busiestInstallations: [
-              { id: "9f21c0b4a7e5d318", chars: 0, requests: 7 },
-              { id: "4c8ba1f2d90e67ab", chars: 0, requests: 5 },
-              { id: "", rolled: 2, chars: 0, requests: 6 },
-            ],
-          },
+          readings: { total: 0, installations: 0, perInstallation: 0, busiestInstallations: [] },
         };
       case "subtitle_start":
         // The two rectangles are drawn behind a browser tab, so the preview

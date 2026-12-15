@@ -255,6 +255,27 @@ test("a reading with nothing in it draws nothing", () => {
   }
 });
 
+test("popup.html loads everything needed to display and edit a translation", () => {
+  // Use the page's actual scripts. The default test environment supplies keycombo itself.
+  const html = fs.readFileSync(path.join(JS_DIR, "..", "popup.html"), "utf8");
+  const scripts = Array.from(html.matchAll(/<script src="js\/([^"]+)"/g), match => match[1]);
+  const entry = scripts.indexOf("popup.js");
+  const bridge = scripts.indexOf("bridge.js");
+  assert.ok(bridge >= 0 && entry > bridge);
+  const page = loadFrontend({ files: scripts.slice(bridge + 1, entry) });
+  const node = page.document.createElement("div");
+  const asked = [];
+  page.Glossy.render.result(
+    node,
+    { kind: "word", sourceText: "enhanced", translation: "增强的" },
+    { onRetranslate: value => asked.push(value) },
+  );
+  const original = findByClass(node, "original");
+  original.textContent = "enhance";
+  original.dispatch("keydown", keyEvent("Enter", { ctrlKey: true }));
+  assert.deepEqual(asked, ["enhance"]);
+});
+
 test("the original is editable when the card can translate again", () => {
   const node = target();
   Glossy.render.result(

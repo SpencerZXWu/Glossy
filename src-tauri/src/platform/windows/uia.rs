@@ -9,7 +9,7 @@ use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomationTextPattern, IUIAutomationTextRange,
+    CUIAutomation8, IUIAutomation2, IUIAutomationTextPattern, IUIAutomationTextRange,
     IUIAutomationTextRangeArray, TextUnit, TextUnit_Line, TextUnit_Paragraph, UIA_TextPatternId,
 };
 
@@ -62,8 +62,16 @@ pub fn has_selection() -> Option<bool> {
     answer
 }
 
+// A slow provider must not hold the single selection worker for seconds.
+unsafe fn bounded_automation() -> Option<IUIAutomation2> {
+    let automation: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_ALL).ok()?;
+    automation.SetConnectionTimeout(400).ok()?;
+    automation.SetTransactionTimeout(400).ok()?;
+    Some(automation)
+}
+
 unsafe fn read_selection_state() -> Option<bool> {
-    let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_ALL).ok()?;
+    let automation = bounded_automation()?;
     let element = automation.GetFocusedElement().ok()?;
     let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
     let ranges: IUIAutomationTextRangeArray = pattern.GetSelection().ok()?;
@@ -82,7 +90,7 @@ unsafe fn read_selection_state() -> Option<bool> {
 }
 
 unsafe fn read_enclosing(unit: Unit) -> Option<String> {
-    let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_ALL).ok()?;
+    let automation = bounded_automation()?;
     let element = automation.GetFocusedElement().ok()?;
     let pattern: IUIAutomationTextPattern = element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
     let ranges: IUIAutomationTextRangeArray = pattern.GetSelection().ok()?;

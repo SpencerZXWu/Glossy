@@ -210,3 +210,40 @@ test("keeps the readings of one install apart from another", () => {
   assert.equal(peekOcr(state, { clientId: "client-b" }).requests, 0);
   assert.equal(reserveOcr(state, { clientId: "client-b", limit: 1 }).ok, true);
 });
+
+test("gross daily spend and calls survive refunds and changing IDs", () => {
+  const state = createState();
+  const limits = { ...LIMITS, paidRequests: 2, charsTotal: 15 };
+  book(state, { chars: 10, limits });
+  refund(state, { clientId: "client-a", ipHash: "ip-a", chars: 10 });
+  assert.equal(book(state, { chars: 6, limits }).code, "global_quota_exceeded");
+  assert.ok(book(state, { chars: 5, limits }).ok);
+  assert.equal(book(state, { chars: 1, clientId: "b", limits }).code, "daily_request_cap");
+});
+
+test("overflow IDs still have a quota", () => {
+  const state = createState();
+  const limits = { ...LIMITS, maxTrackedBuckets: 0, charsPerClient: 10 };
+  assert.ok(book(state, { chars: 10, limits }).ok);
+  assert.equal(book(state, { chars: 1, limits }).code, "client_quota_exceeded");
+});
+
+test("daily OCR budget survives a refund and a change of installation", () => {
+  const state = createState();
+  const limits = { ...LIMITS, ocrDaily: 1 };
+  assert.ok(book(state, { ocr: true, limits }).ok);
+  refund(state, { clientId: "client-a", ipHash: "ip-a", chars: 10 });
+  assert.equal(book(state, { ocr: true, clientId: "b", limits }).code, "daily_ocr_cap");
+  assert.ok(book(state, { limits }).ok);
+});
+
+test("no daily request cap still enforces gross character spend", () => {
+  const state = createState();
+  const limits = { ...LIMITS, paidRequests: 0, requestsPerMinute: 0, charsTotal: 320, charsPerClient: 400, charsPerIp: 400 };
+  for (let i = 0; i < 320; i++) {
+    const result = book(state, { limits, chars: 1 });
+    assert.equal(result.remaining, 319 - i);
+  }
+  refund(state, { clientId: "client-a", ipHash: "ip-a", chars: 1 });
+  assert.equal(book(state, { limits, chars: 1 }).code, "global_quota_exceeded");
+});

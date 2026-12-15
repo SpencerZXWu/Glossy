@@ -150,9 +150,7 @@
           <section class="panel">
             <h2 data-i18n="panel.ocr">Screenshot translation</h2>
             <p class="hint" data-i18n="ocr.panelHint">
-              Press the shortcut below, or the button, and the screen freezes; drag a
-              rectangle over the text you want to read and it is translated in the usual
-              popup. Escape, a right click or a rectangle that selects nothing cancels.
+              Drag to select text. Recognition runs locally with no usage limit. Only translating through the shared cloud service uses your allowance.
             </p>
             <div class="demo-actions">
               <button type="button" id="ocrRun" class="ghost" data-i18n="ocr.run">Take a screenshot</button>
@@ -160,7 +158,6 @@
                 The shortcut works in every program, without opening this window first.
               </span>
             </div>
-            <p class="hint quota-line" id="cloudQuotaOcr"></p>
             <h3 class="ocr-engine-title" data-i18n="ocr.engine.title">Text recognition on this machine</h3>
             <p class="hint" data-i18n="ocr.engine.where">
               The recognition engine and the other files Glossy needs are downloaded
@@ -1196,6 +1193,9 @@
     <script src="js/i18n.js"></script>
     <script src="js/keycombo.js"></script>
     <script src="js/render.js"></script>
+    <script src="js/cloud-quota.js"></script>
+    <script src="js/history-panel.js"></script>
+    <script src="js/shortcut-panel.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
