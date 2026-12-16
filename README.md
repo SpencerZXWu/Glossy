@@ -820,7 +820,8 @@ no Visual Studio installation, but there are two quirks:
   manifests` warnings; the resulting `.exe` still carries the manifest and runs.
 - The GNU target links `WebView2Loader.dll` dynamically, where MSVC links it into
   the executable, so the installer has to carry the DLL as well. `src-tauri/build.rs`
-  copies the one `webview2-com-sys` built into `src-tauri/resources/`,
+  copies the DLL for the target architecture from the locked `webview2-com-sys`
+  package into `src-tauri/resources/`,
   `bundle.resources` places it next to `glossy.exe` in the installed app, and
   `scripts/release.ps1` refuses to stage a release without it. The copy `tauri-build`
   leaves in `target/<profile>/` only covers running from the build directory.
@@ -1374,8 +1375,8 @@ Visual Studio，但有三个小怪癖：
   因此二进制目标会收到两次该归档，GNU ld 会打印 `.rsrc merge failure: multiple non-default
   manifests` 警告；生成的 `.exe` 仍然携带清单并能运行。
 - GNU 目标以动态方式链接 `WebView2Loader.dll`（MSVC 会把它直接链进可执行文件），
-  因此安装包必须一并携带这个 DLL。`src-tauri/build.rs` 会把 `webview2-com-sys`
-  构建出来的那个复制到 `src-tauri/resources/`，`bundle.resources` 让它在安装好的
+  因此安装包必须一并携带这个 DLL。`src-tauri/build.rs` 从锁定版本的 `webview2-com-sys`
+  依赖包中把对应架构的 DLL 复制到 `src-tauri/resources/`，`bundle.resources` 让它在安装好的
   程序目录里落在 `glossy.exe` 旁边，`scripts/release.ps1` 在缺少它时会拒绝发版。
   `tauri-build` 自己复制到 `target/<profile>/` 的那一份只够从构建目录直接运行。
 

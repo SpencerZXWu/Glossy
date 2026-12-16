@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::process::Command;
 
 fn main() {
     stage_webview2_loader();
@@ -51,14 +51,6 @@ fn stage_webview2_loader() {
         missing_loader("this toolchain does not produce it");
     }
 
-    let Some(profile_dir) = std::env::var("OUT_DIR")
-        .ok()
-        .map(PathBuf::from)
-        .and_then(|out_dir| out_dir.ancestors().nth(3).map(Path::to_path_buf))
-    else {
-        return;
-    };
-
     let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
         Ok("x86_64") => "x64",
         Ok("x86") => "x86",
@@ -66,33 +58,9 @@ fn stage_webview2_loader() {
         _ => return,
     };
 
-    // The build script of `webview2-com-sys` may still be running, so wait for the
-    // loader to appear instead of losing the race and shipping without it.
-    let mut source = None;
-    for attempt in 0..40 {
-        source = find_webview2_loader(&profile_dir, arch);
-        if source.is_some() {
-            break;
-        }
-        if attempt < 39 {
-            std::thread::sleep(Duration::from_millis(250));
-        }
-    }
-
-    let Some(source) = source else {
-        if dest.is_file() {
-            println!(
-                "cargo:warning=no WebView2Loader.dll below {}; keeping the copy already \
-                 staged in resources/",
-                profile_dir.display()
-            );
-            return;
-        }
-        missing_loader(&format!(
-            "there is no WebView2Loader.dll below {}",
-            profile_dir.display()
-        ));
-    };
+    let source = sdk_loader(arch);
+    println!("cargo:rerun-if-changed=Cargo.lock");
+    println!("cargo:rerun-if-changed={}", source.display());
 
     let unchanged = std::fs::read(&dest)
         .ok()
@@ -108,32 +76,43 @@ fn stage_webview2_loader() {
     std::fs::copy(&source, &dest).expect("failed to stage WebView2Loader.dll");
 }
 
-/// `target/<profile>/WebView2Loader.dll` is the copy `tauri_build` leaves beside
-/// the executable; the one under the `webview2-com-sys` build directory is the
-/// original shipped by the WebView2 SDK.
-fn find_webview2_loader(profile_dir: &Path, arch: &str) -> Option<PathBuf> {
-    let beside_executable = profile_dir.join("WebView2Loader.dll");
-    if beside_executable.is_file() {
-        return Some(beside_executable);
+/// Resolve the SDK from Cargo's locked sources. Its build script can run in
+/// parallel with ours and its output directory is internal to Cargo.
+fn sdk_loader(arch: &str) -> PathBuf {
+    let target = std::env::var("TARGET").expect("Cargo target");
+    let output = Command::new(std::env::var_os("CARGO").expect("Cargo executable"))
+        .args([
+            "metadata",
+            "--format-version=1",
+            "--locked",
+            "--offline",
+            "--filter-platform",
+            &target,
+        ])
+        .output()
+        .expect("run cargo metadata");
+    if !output.status.success() {
+        missing_loader(&String::from_utf8_lossy(&output.stderr));
     }
-
-    std::fs::read_dir(profile_dir.join("build"))
-        .ok()?
-        .filter_map(Result::ok)
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("webview2-com-sys")
-        })
-        .map(|entry| {
-            entry
-                .path()
-                .join("out")
-                .join(arch)
-                .join("WebView2Loader.dll")
-        })
-        .find(|candidate| candidate.is_file())
+    let metadata: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("valid cargo metadata");
+    let mut manifests = metadata["packages"]
+        .as_array()
+        .expect("Cargo packages")
+        .iter()
+        .filter(|pkg| pkg["name"] == "webview2-com-sys")
+        .filter_map(|pkg| pkg["manifest_path"].as_str());
+    let Some(dir) = manifests.next().and_then(|path| Path::new(path).parent()) else {
+        missing_loader("webview2-com-sys is missing from the dependency graph");
+    };
+    if manifests.next().is_some() {
+        missing_loader("multiple webview2-com-sys versions in the dependency graph");
+    }
+    let dll = dir.join(arch).join("WebView2Loader.dll");
+    if !dll.is_file() {
+        missing_loader(&format!("SDK file missing at {}", dll.display()));
+    }
+    dll
 }
 
 /// `tauri_build` embeds the generated resources (icon, version info and, most
