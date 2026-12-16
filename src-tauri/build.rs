@@ -19,7 +19,7 @@ fn missing_loader(why: &str) -> ! {
     panic!(
         "cannot stage resources/WebView2Loader.dll: {why}. This project builds the \
          Windows app with the GNU toolchain (`rustup toolchain install \
-         stable-x86_64-pc-windows-gnu --component rustfmt --component clippy`), whose \
+         1.98.1-x86_64-pc-windows-gnu --component rustfmt --component clippy`), whose \
          WebView2 SDK build is where that DLL comes from; MSVC links the loader into \
          the executable instead. `bundle.resources` in tauri.conf.json lists the file, \
          so a build that cannot stage it cannot bundle either."

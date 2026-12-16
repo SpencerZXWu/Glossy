@@ -13,7 +13,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_TOOLCHAIN: stable-x86_64-pc-windows-gnu
+  # tauri-build 2.6.3 assumes OUT_DIR is three levels below the profile.
+  # Recheck this pin alongside release.yml when upgrading tauri-build.
+  RUST_TOOLCHAIN: 1.98.1-x86_64-pc-windows-gnu
 
 jobs:
   windows:

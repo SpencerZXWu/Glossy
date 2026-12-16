@@ -591,13 +591,13 @@ the clipboard back can never be read back as a selection of its own.
 | Tool | Version | Notes |
 | --- | --- | --- |
 | Node.js | 18 or newer | only for the Tauri CLI; the frontend has no bundler |
-| Rust | stable, `1.77` or newer | the GNU target `x86_64-pc-windows-gnu` — see below |
+| Rust | `1.98.1` | Use the same GNU toolchain as CI for compatibility with tauri-build 2.6.3 |
 | `rustfmt` + `clippy` | same toolchain | `rustup component add rustfmt clippy` |
 | MinGW-w64 | 8.1 or newer | the linker for the GNU target; on `PATH` as `gcc.exe` |
 
 ```powershell
-rustup toolchain install stable-x86_64-pc-windows-gnu --component rustfmt --component clippy
-rustup default stable-x86_64-pc-windows-gnu
+rustup toolchain install 1.98.1-x86_64-pc-windows-gnu --component rustfmt --component clippy
+rustup override set 1.98.1-x86_64-pc-windows-gnu
 npm.cmd install          # npm.ps1 is blocked by the default execution policy
 npm.cmd run tauri dev    # dev build with hot reload of src/
 npm.cmd run tauri build  # release build (installer + MSI + .exe)
@@ -1184,13 +1184,13 @@ Glossy 会安装一个 `WH_MOUSE_LL` 钩子，并监听鼠标左键的按下/松
 | 工具 | 版本 | 说明 |
 | --- | --- | --- |
 | Node.js | 18 或更新 | 仅用于 Tauri CLI；前端没有打包器 |
-| Rust | stable，`1.77` 或更新 | GNU 目标 `x86_64-pc-windows-gnu` —— 见下文 |
+| Rust | `1.98.1` | 使用与 CI 一致的 GNU 工具链，以兼容 tauri-build 2.6.3 |
 | `rustfmt` + `clippy` | 同一工具链 | `rustup component add rustfmt clippy` |
 | MinGW-w64 | 8.1 或更新 | GNU 目标的链接器；需在 `PATH` 中作为 `gcc.exe` |
 
 ```powershell
-rustup toolchain install stable-x86_64-pc-windows-gnu --component rustfmt --component clippy
-rustup default stable-x86_64-pc-windows-gnu
+rustup toolchain install 1.98.1-x86_64-pc-windows-gnu --component rustfmt --component clippy
+rustup override set 1.98.1-x86_64-pc-windows-gnu
 npm.cmd install          # npm.ps1 is blocked by the default execution policy
 npm.cmd run tauri dev    # dev build with hot reload of src/
 npm.cmd run tauri build  # release build (installer + MSI + .exe)
