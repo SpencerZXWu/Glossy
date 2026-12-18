@@ -188,7 +188,9 @@ function Test-Signature {
 }
 
 function Stop-RunningApp {
-    $procs = @(Get-Process -Name glossy -ErrorAction SilentlyContinue)
+    $buildExe = Join-Path $root 'src-tauri\target\release\glossy.exe'
+    $procs = @(Get-Process -Name glossy -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $buildExe })
     if ($procs.Count -eq 0) { return }
 
     $ids = ($procs | ForEach-Object { $_.Id }) -join ', '

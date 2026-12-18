@@ -6,7 +6,16 @@
 
 如果无法继续承担费用，先在云端暂停公开函数的 HTTP 入口，并检查旧版本和其他公开入口。保留配置以便恢复。该操作会中断公共翻译、词典、汇率与云 OCR。自有密钥直连及已安装的离线功能可继续使用。计费平台可能仍有在途请求和固定费用。
 
-## 广州 Web 函数切换前检查
+## 广州 Web 函数沿用实例计数
+
+仅在接受实例回收清零、扩容后每个实例各有一份额度时使用。此模式不能保证全站费用上限。先检查供应商侧的额度、自动充值和超额扣款设置。需要跨实例限额时按下一节部署。
+
+1. 下载现有函数代码并单独备份环境配置。保留百度、有道、IP_SALT 等已有变量，设置 ALLOW_LOCAL_QUOTA=1、CLOUD_CHOICES=deepseek,caiyun，以及 DEEPSEEK_API_KEY 和 CAIYUN_TOKEN。无需配置 REDIS_HOST。
+2. 在仓库根目录运行 `npm.cmd --prefix server run build:scf`。在现有 Web 函数的在线编辑器中仅替换 index.mjs 为 server/dist/scf/index.mjs 的完整内容，保留启动脚本、端口和运行时。保存并部署。
+3. 检查 /v1/health 返回 configured=true、paused=false、counters.shared=false，vendors 应包含 baidu、youdao、deepseek、caiyun。检查 /v1/services 的 selectable 只有 deepseek 和 caiyun。用旧客户端验证原有翻译。若原有功能异常，恢复备份的代码和环境配置。
+4. 只关闭两个新增渠道时设置 CLOUD_CHOICES=none。删除这个变量会恢复旧自动路由。未配置共享存储时，单独删除 ALLOW_LOCAL_QUOTA 会导致公共翻译返回 503。
+
+## 广州 Web 函数切换至共享计数
 
 2026-12-16 的控制台截图显示，`glossy-cloud` 未设置 `REDIS_HOST`，未接入 VPC。请求最大并发值 1 只限制单实例同时处理的请求数。不同实例的临时文件互不可见，不能用扩大临时磁盘或调整时区解决。
 
@@ -31,7 +40,7 @@
 | DAILY_PAID_REQUESTS | 0 | 不限制每日请求总次数，继续限制字符数和每分钟请求数 |
 | ENABLE_LEGACY_OCR | 未设置 | 关闭旧云 OCR，截图不上传 |
 
-前三项字符上限设为零或无效值会回到默认值。日、月均按 UTC 切换。本地单进程调试可显式设置 `ALLOW_LOCAL_QUOTA=1` 及 `HOST=127.0.0.1`，生产禁止开启。Cloudflare Worker 使用 Durable Objects，两种部署之间不会自动共享预算。
+前三项字符上限设为零或无效值会回到默认值。日、月均按 UTC 切换。本地单进程调试可显式设置 `ALLOW_LOCAL_QUOTA=1` 及 `HOST=127.0.0.1`。依赖全站限额的部署必须关闭本地计数。Cloudflare Worker 使用 Durable Objects，两种部署之间不会自动共享预算。
 
 用户失败退款只减少个人、IP、成功用量等计数。运营预算保留已经发出的尝试。上游重试、切换供应商、模型输出和函数运行都有独立成本，字符数无法保证实际账单。需要在供应商侧同时限制消费，避免自动超额付费。停用未使用的上游凭据。
 

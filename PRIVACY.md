@@ -11,9 +11,8 @@ text you asked about.
 **Where the text goes** — the target you picked in the settings:
 
 - **Google Translate** (`translate.googleapis.com`) — a public endpoint run by Google.
-- **The built-in engines** — the project's own relay, a Cloudflare Worker whose source is
-  in [`server/`](./server/README.md), which passes the text on to Baidu, Youdao or Zhipu
-  depending on how it is deployed. It counts the characters a day per installation and per
+- **The built-in engines** — the project's relay, with source code
+  in [`server/`](./server/README.md), which forwards text to the chosen translation service. Depending on configuration, providers include Baidu, Youdao, Tencent, Glossy AI, DeepSeek, Microsoft Translator, Caiyun, Qwen MT, Volcengine and NiuTrans. It counts the characters a day per installation and per
   address and stores nothing else: the text is not logged and not kept. **The app's own version
   number goes with each request**, so the relay can tell a build it no longer serves and can
   pass back a one-line announcement; the version is all it learns about the copy of Glossy on
@@ -84,8 +83,7 @@ Glossy 没有账号、没有统计分析、没有遥测，也不会记录你选�
 **文本发给谁** —— 取决于你在设置里选的渠道：
 
 - **Google 翻译**（`translate.googleapis.com`）—— Google 提供的公共端点。
-- **内置引擎** —— 项目自己的中转服务，源码在 [`server/`](./server/README.md)，是一个
-  Cloudflare Worker，按部署配置把文本转给百度、有道或智谱。它只按"每台设备 / 每个地址 / 每天"
+- **内置引擎** —— 项目自己的中转服务，源码在 [`server/`](./server/README.md)，按选择和部署配置把文本发送给百度、有道、腾讯、Glossy AI、DeepSeek、微软翻译、彩云小译、千问翻译、火山翻译或小牛翻译。它只按"每台设备 / 每个地址 / 每天"
   统计字符数，其余什么都不存：文本不写日志、不落盘。**每次请求还会带上应用自己的版本号**，
   中转服务据此判断某个版本是否还能继续提供服务，也可以回一句公告；除版本号外，它不会知道这台
   机器上这份 Glossy 的任何信息。设备用一个由本机与当前 Windows 账户推导出的

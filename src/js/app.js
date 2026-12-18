@@ -878,7 +878,8 @@
 
   function syncService() {
     const service = els.service.value;
-    $("fallbackPanel").hidden = ["cloud-tencent", "cloud-llm"].includes(service);
+    $("fallbackPanel").hidden = Glossy.manualCloud(service);
+    $("caiyunHint").hidden = service !== "cloud-caiyun";
     // The service chosen above is always asked first, so it cannot also sit in
     // the list below: a copy of it there would show the same engine twice and
     // leave another one out of the list entirely. Changing the first entry
@@ -1736,7 +1737,7 @@
    * what the backend's `service_order` is written to expect.
    */
   function fallbackServices() {
-    return offeredServices().filter(id => !["offline", "cloud-tencent", "cloud-llm"].includes(id));
+    return offeredServices().filter(id => id !== "offline" && !Glossy.manualCloud(id));
   }
 
   /** Keeps every service once, and drops anything this build does not offer. */
@@ -3697,7 +3698,7 @@
     }
     try {
       apply(await Glossy.readSettings());
-      if (!$("page-translate").hidden) refreshServices();
+      if (!$("page-translate").hidden || !$("page-language").hidden) refreshServices();
     } catch (error) {
       console.warn("glossy: cannot re-read the settings", error);
     }
@@ -3730,7 +3731,6 @@
     return !item || !item.hidden;
   }
 
-  /** Shows one page of the sidebar, marks it current, and remembers it. */
   async function refreshServices() {
     await Glossy.refreshCloudChoices();
     const previous = offeredServices().join();
@@ -3738,6 +3738,7 @@
     if (previous !== offeredServices().join()) fillServiceOptions();
   }
 
+  /** Shows one page of the sidebar, marks it current, and remembers it. */
   function showPage(name) {
     const alias = MERGED_PAGES[name] || name;
     const open =
@@ -3745,7 +3746,7 @@
       CLOSED_PAGES.indexOf(alias) < 0 &&
       Boolean(document.getElementById("page-" + alias));
     const wanted = open ? alias : NAV_ITEMS[0].dataset.page;
-    if (wanted === "translate") refreshServices();
+    if (wanted === "translate" || wanted === "language") refreshServices();
     PAGES.forEach((page) => {
       page.hidden = page.id !== "page-" + wanted;
     });

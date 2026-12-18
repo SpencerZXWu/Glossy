@@ -87,6 +87,7 @@ export async function translateWithLlm({
   text,
   from,
   to,
+  deepseek = false,
   temperature = 0.2,
   timeoutMs = 20000,
 }) {
@@ -96,7 +97,7 @@ export async function translateWithLlm({
 
   const body = JSON.stringify({
     model: model || DEFAULT_LLM_MODEL,
-    temperature,
+    ...(deepseek ? { thinking: { type: "disabled" }, max_tokens: 2048, response_format: { type: "json_object" } } : { temperature }),
     messages: [
       { role: "system", content: "You are a careful professional translator." },
       { role: "user", content: buildPrompt(text, from, to) },
@@ -107,6 +108,7 @@ export async function translateWithLlm({
   try {
     response = await fetchImpl(endpoint || DEFAULT_LLM_ENDPOINT, {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${key}`,
@@ -114,12 +116,15 @@ export async function translateWithLlm({
       body,
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch (error) {
-    return { ok: false, code: "upstream_unreachable", message: `无法连接翻译服务：${error}` };
+  } catch {
+    return { ok: false, code: "upstream_unreachable", message: "无法连接翻译服务。" };
   }
 
   const raw = await response.text();
   if (!response.ok) {
+    if ([402, 429].includes(response.status) && deepseek) {
+      return { ok: false, code: "upstream_limit", message: "DeepSeek 余额不足或请求过于频繁。" };
+    }
     return {
       ok: false,
       code: response.status === 401 || response.status === 403 ? "upstream_credentials" : "upstream_error",
@@ -148,6 +153,9 @@ export async function translateWithLlm({
   }
 
   const translation = typeof parsed?.translation === "string" ? parsed.translation.trim() : "";
+  if (deepseek && data.choices[0].finish_reason === "length") {
+    return { ok: false, code: "upstream_error", message: "译文过长，请分段翻译。" };
+  }
   if (!translation) {
     return { ok: false, code: "upstream_error", message: "翻译服务没有返回译文。" };
   }

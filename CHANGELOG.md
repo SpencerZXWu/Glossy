@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.1.0] 钇 Yttrium - 2026-12-18
+
+- 新增 DeepSeek 和彩云小译两项云端翻译服务，统一彩云小译的显示名称。
+- 启动通知跟随主题配色，提供设置入口和独立关闭按钮。
+- 降低设置背景的电子转速，鼠标移出窗口后保持转动，悬停或聚焦控件时进一步减速。
+
 ## [3.0.0] 钇 Yttrium - 2026-12-18
 
 - 重新整理设置和快捷键，简化截图识别、翻译服务与离线资源的操作。

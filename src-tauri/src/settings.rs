@@ -56,6 +56,16 @@ pub enum Service {
     CloudTencent,
     #[serde(rename = "cloud-llm")]
     CloudLlm,
+    #[serde(rename = "cloud-deepseek")]
+    CloudDeepSeek,
+    #[serde(rename = "cloud-microsoft")]
+    CloudMicrosoft,
+    #[serde(rename = "cloud-caiyun")]
+    CloudCaiyun,
+    #[serde(rename = "cloud-niutrans")]
+    CloudNiuTrans,
+    CloudQwen,
+    CloudVolc,
     /// The free public Google endpoint.
     Google,
     /// Baidu, on the APP ID and key the reader filled in themselves. The same
@@ -78,11 +88,17 @@ impl Service {
     /// credentials of the reader's own are in it as well: what keeps them off
     /// the dropdown until they are filled in is the window and
     /// [`Settings::sanitized`], not this list.
-    pub const ALL: [Service; 8] = [
+    pub const ALL: [Service; 14] = [
         Service::CloudBaidu,
         Service::CloudYoudao,
         Service::CloudTencent,
         Service::CloudLlm,
+        Service::CloudDeepSeek,
+        Service::CloudMicrosoft,
+        Service::CloudCaiyun,
+        Service::CloudNiuTrans,
+        Service::CloudQwen,
+        Service::CloudVolc,
         Service::Google,
         Service::ApiBaidu,
         Service::ApiOpenAi,
@@ -96,6 +112,12 @@ impl Service {
             Service::CloudYoudao => "cloud-youdao",
             Service::CloudTencent => "cloud-tencent",
             Service::CloudLlm => "cloud-llm",
+            Service::CloudDeepSeek => "cloud-deepseek",
+            Service::CloudMicrosoft => "cloud-microsoft",
+            Service::CloudCaiyun => "cloud-caiyun",
+            Service::CloudNiuTrans => "cloud-niutrans",
+            Service::CloudQwen => "cloud-qwen",
+            Service::CloudVolc => "cloud-volc",
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
@@ -117,11 +139,37 @@ impl Service {
             Service::CloudYoudao => "youdao",
             Service::CloudTencent => "tencent",
             Service::CloudLlm => "llm",
+            Service::CloudDeepSeek => "deepseek",
+            Service::CloudMicrosoft => "microsoft",
+            Service::CloudCaiyun => "caiyun",
+            Service::CloudNiuTrans => "niutrans",
+            Service::CloudQwen => "qwen",
+            Service::CloudVolc => "volc",
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
             Service::Offline => "offline",
         }
+    }
+
+    pub fn manual_cloud(self) -> bool {
+        matches!(
+            self,
+            Service::CloudTencent
+                | Service::CloudLlm
+                | Service::CloudDeepSeek
+                | Service::CloudMicrosoft
+                | Service::CloudCaiyun
+                | Service::CloudNiuTrans
+                | Service::CloudQwen
+                | Service::CloudVolc
+        )
+    }
+
+    pub fn manual_vendor(name: &str) -> bool {
+        Self::ALL
+            .iter()
+            .any(|service| service.manual_cloud() && service.provider() == name)
     }
 
     /// Whether the entry only exists once the reader has filled something in.
@@ -914,7 +962,7 @@ impl Settings {
     pub fn service_order(&self) -> Vec<Service> {
         let active = self.service();
         let mut order = vec![active];
-        if self.fallback_enabled && !matches!(active, Service::CloudTencent | Service::CloudLlm) {
+        if self.fallback_enabled && !active.manual_cloud() {
             for service in &self.fallback_order {
                 if !order.contains(service) {
                     order.push(*service);
@@ -1302,7 +1350,8 @@ impl Settings {
         let mut seen: Vec<Service> = Vec::new();
         self.fallback_order.retain(|service| {
             let usable = match service {
-                Service::Offline | Service::CloudTencent | Service::CloudLlm => false,
+                Service::Offline => false,
+                s if s.manual_cloud() => false,
                 Service::ApiBaidu => baidu,
                 Service::ApiOpenAi => chat,
                 _ => true,

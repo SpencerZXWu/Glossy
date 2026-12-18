@@ -4,6 +4,7 @@
 //! without any: the app only sends the text plus an install id, and the server
 //! decides what is left of the day's quota.
 
+use crate::settings::Service;
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -219,7 +220,7 @@ pub async fn choices(client: &reqwest::Client) -> Result<Vec<String>, String> {
             .map_err(|e| e.to_string())?;
         data.selectable
             .into_iter()
-            .filter(|id| matches!(id.as_str(), "tencent" | "llm"))
+            .filter(|id| Service::manual_vendor(id))
             .collect()
     };
     *cache = Some((Instant::now(), list.clone()));
@@ -232,7 +233,7 @@ pub async fn translate(
     install_id: &str,
 ) -> Result<TranslationResult, Failure> {
     let endpoint = endpoint_of().map_err(Failure::from)?;
-    if matches!(request.vendor, "llm" | "tencent")
+    if Service::manual_vendor(request.vendor)
         && !choices(client)
             .await
             .map_err(Failure::from)?
@@ -408,7 +409,7 @@ fn refused_with(data: &serde_json::Value, vendor: &str) -> Option<String> {
 fn answered_by<'a>(data: &'a serde_json::Value, vendor: &'a str) -> &'a str {
     data.get("vendor")
         .and_then(|value| value.as_str())
-        .filter(|name| matches!(*name, "baidu" | "youdao" | "tencent" | "llm"))
+        .filter(|name| matches!(*name, "baidu" | "youdao") || Service::manual_vendor(name))
         .unwrap_or(vendor)
 }
 

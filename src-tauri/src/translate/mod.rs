@@ -713,7 +713,16 @@ async fn call_service(
         Service::Google => google::translate(client, text, source, target, kind)
             .await
             .map_err(Failure::from),
-        Service::CloudBaidu | Service::CloudYoudao | Service::CloudTencent | Service::CloudLlm => {
+        Service::CloudBaidu
+        | Service::CloudYoudao
+        | Service::CloudTencent
+        | Service::CloudLlm
+        | Service::CloudDeepSeek
+        | Service::CloudMicrosoft
+        | Service::CloudCaiyun
+        | Service::CloudNiuTrans
+        | Service::CloudQwen
+        | Service::CloudVolc => {
             cloud::translate(
                 client,
                 cloud::Request {

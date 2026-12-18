@@ -1501,12 +1501,12 @@ release/
 
 <a id="download_cn"></a>
 # 下载
-[下载最新exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64-setup.exe)
-[下载最新msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_en-US.msi)
-[下载最新zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_portable.zip)
+[下载最新exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64-setup.exe)
+[下载最新msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_en-US.msi)
+[下载最新zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_portable.zip)
 
 <a id="download_en"></a>
 # Download
-[download latest exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64-setup.exe)
-[download latest msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_en-US.msi)
-[download latest zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_portable.zip)
+[download latest exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64-setup.exe)
+[download latest msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_en-US.msi)
+[download latest zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_portable.zip)

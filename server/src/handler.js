@@ -1,3 +1,4 @@
+import { MANUAL_VENDORS } from "./cloud-options.js";
 import { available } from "./policy.js";
 /**
  * The HTTP surface. Kept free of Worker globals so `node --test` can drive it
@@ -450,7 +451,7 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
     const stopped = stoppedFor(payload);
     if (stopped) return stopped;
 
-    if ((vendor === "tencent" || vendor === "llm") && !upstream.selectable?.includes(vendor)) {
+    if (MANUAL_VENDORS.includes(vendor) && !upstream.selectable?.includes(vendor)) {
       return fail(503, "not_configured", "此翻译服务暂未开放，请切换其他服务。");
     }
     if (!text.trim()) return fail(400, "invalid_request", "没有要翻译的内容。");

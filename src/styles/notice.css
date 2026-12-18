@@ -3,7 +3,7 @@
 
 /* Local names kept from before the token layer; the values live in tokens.css. */
 :root {
-  --bg: var(--g-surface-flyout);
+  --bg: var(--g-surface-solid);
   --bg-soft: var(--g-surface-sunken);
   --fg: var(--g-text-primary);
   --fg-soft: var(--g-text-secondary);
@@ -11,8 +11,6 @@
   --line: var(--g-stroke-subtle);
   --accent: var(--g-accent);
   --accent-soft: var(--g-accent-soft);
-  --shadow: var(--g-shadow-flyout);
-  --radius: var(--g-radius-xl);
 }
 
 * {
@@ -39,37 +37,60 @@ body {
 .toast {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   height: 100%;
-  padding: 10px 10px 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
+  padding: 10px 10px 10px 17px;
+  background: radial-gradient(ellipse 48% 160% at 0 100%, var(--accent-soft), transparent),
+    linear-gradient(125deg, var(--accent-soft), transparent 55%), var(--bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line));
+  border-radius: 18px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 14%);
   cursor: pointer;
   user-select: none;
-  animation: rise 220ms ease-out;
+  animation: rise 300ms cubic-bezier(.2,.8,.2,1);
+  transition: border-color 180ms;
+}
+
+.toast:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(7px) scale(.98);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
+    transition: none;
   }
 }
 
-.logo {
+.mark {
+  position: relative;
   flex: none;
-  width: 30px;
-  height: 30px;
+}
+
+.toast:not(.announce) .mark::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
   display: block;
-  border-radius: 9px;
+  border-radius: 12px;
 }
 
 .text {
@@ -77,15 +98,17 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
 .text strong {
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
 }
 
 .text span {
   color: var(--fg-soft);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* The same card carrying a line from the relay instead of the start hint. There
@@ -106,24 +129,25 @@ body {
 
 .close {
   flex: none;
-  width: 22px;
-  height: 22px;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
 }
 
-.close:hover {
+.close:hover, .close:focus-visible {
   background: var(--bg-soft);
   color: var(--fg);
 }
 
 .close svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }

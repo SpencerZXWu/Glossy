@@ -13,7 +13,8 @@
   const ctx = atom.getContext("2d");
   let model, page, pointer, frame, last, accent, sprites;
   let time = 0, yaw = 0, pitch = 0, zoom = 1, visible = true;
-  let focused = document.hasFocus(), inside = true;
+  const controls = "input, textarea, select, button, a[href], label, summary, [contenteditable=true], [role=button], [role=option], [role=combobox]";
+  let hovering = false, speed = .22;
 
   // Cache highlights and curved shading once per accent, not once per particle.
   function sphere(tone, edge) {
@@ -102,11 +103,15 @@
   function draw(now) {
     frame = 0;
     if (!model || !visible || document.hidden) return;
-    const running = focused && inside && enabled("orbit");
+    const running = enabled("orbit");
     const dt = last ? Math.min(.08, (now-last)/1000) : .033;
     if (running && dt < .03) return schedule();
     last = now;
-    if (running) time += dt * .28;
+    if (running) {
+      const engaged = hovering || (document.hasFocus() && document.activeElement?.closest(controls));
+      speed += ((engaged ? .075 : .22) - speed) * (1 - Math.exp(-dt * 5));
+      time += dt * speed;
+    }
     const box = atom.getBoundingClientRect();
     if (!box.width) return;
     const p = enabled("interaction") && pointer;
@@ -164,13 +169,13 @@
   }
   document.addEventListener("pointermove", event => {
     if (reduced.matches || event.pointerType === "touch") return;
-    inside = true;
     pointer = { x: event.clientX, y: event.clientY };
     refresh(true);
   });
-  document.documentElement.addEventListener("pointerleave", () => { inside = false; });
-  window.addEventListener("blur", () => { focused = false; });
-  window.addEventListener("focus", () => { focused = true; schedule(); });
+  document.addEventListener("pointerover", event => {
+    hovering = event.pointerType !== "touch" && Boolean(event.target.closest(controls));
+  });
+  document.documentElement.addEventListener("pointerleave", () => { hovering = false; });
   document.addEventListener("visibilitychange", schedule);
   document.querySelector("main").addEventListener("scroll", schedule, { passive: true });
   reduced.addEventListener("change", reset);

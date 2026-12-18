@@ -1,3 +1,4 @@
+import { extraBackends, MANUAL_VENDORS } from "./cloud-options.js";
 /**
  * Language codes and the translation calls behind the cloud channel.
  *
@@ -177,12 +178,7 @@ async function callBaidu({ fetchImpl, appId, key, text, from, to, endpoint }) {
  * machine translation pairs.
  */
 export function upstreamConfigured(config) {
-  return Boolean(
-    config.LLM_API_KEY ||
-      (config.BAIDU_APP_ID && config.BAIDU_KEY) ||
-      (config.YOUDAO_APP_KEY && config.YOUDAO_APP_SECRET) ||
-      tencentMtWanted(config),
-  );
+  return createUpstream(config).configured;
 }
 
 /**
@@ -364,9 +360,10 @@ export function createUpstream(config) {
   // Older deployments keep their original routing until they opt into manual selection.
   const manual = config.CLOUD_CHOICES != null;
   const enabled = String(config.CLOUD_CHOICES || "").split(",").map(name => name.trim().toLowerCase());
-  const optional = backend => backend.name === "tencent" || backend.name === "llm";
-  const selectable = backends.filter(b => optional(b) && enabled.includes(b.name)).map(b => b.name);
-  const automatic = manual ? backends.filter(b => !optional(b)) : backends;
+  const automatic = manual ? backends.filter(b => !MANUAL_VENDORS.includes(b.name)) : [...backends];
+  // Never add new paid routes to legacy routing, even if a key is already present.
+  backends.push(...extraBackends(config, fetchImpl));
+  const selectable = backends.filter(b => MANUAL_VENDORS.includes(b.name) && enabled.includes(b.name)).map(b => b.name);
   return {
     selectable,
     isLanguageTag,
@@ -406,7 +403,7 @@ export function createUpstream(config) {
 
       const vendor = String(input.vendor || "").trim().toLowerCase();
       let order = automatic;
-      if (manual && (vendor === "tencent" || vendor === "llm")) {
+      if (MANUAL_VENDORS.includes(vendor) && (manual || !["tencent", "llm"].includes(vendor))) {
         order = backends.filter(b => b.name === vendor && selectable.includes(vendor));
       } else if (VENDORS.includes(vendor)) {
         order = [...automatic.filter(b => b.name === vendor), ...automatic.filter(b => b.name !== vendor)];
@@ -428,6 +425,7 @@ export function createUpstream(config) {
         attempts.push({ vendor: backend.name, code });
         // The deployment's own log: whoever runs it is the only one who can fix
         // a vendor whose credentials or quota ran out.
+        if (attempts.length === order.length) return last;
         console.warn(
           `glossy-cloud: ${backend.name} 未能应答（${code}），改用下一个：${last.message || ""}`,
         );

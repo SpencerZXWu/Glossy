@@ -122,6 +122,12 @@
     "cloud-youdao": "youdao",
     "cloud-tencent": "tencent",
     "cloud-llm": "llm",
+    "cloud-deepseek": "deepseek",
+    "cloud-microsoft": "microsoft",
+    "cloud-caiyun": "caiyun",
+    "cloud-qwen": "qwen",
+    "cloud-volc": "volc",
+    "cloud-niutrans": "niutrans",
     google: "google",
     "api-baidu": "api-baidu",
     "api-openai": "api-openai",
@@ -367,7 +373,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "3.0.0";
+        return "3.1.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
@@ -444,6 +450,10 @@
           {
             id: "cloud-youdao",
             languages: ["en", "zh-CN", "zh-TW", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "ar", "nl", "pl", "tr"],
+          },
+          {
+            id: "cloud-caiyun",
+            languages: ["en", "zh-CN", "zh-TW", "ja", "ko"],
           },
           {
             id: "offline",
@@ -715,23 +725,24 @@
     });
   }
 
+  const manualCloud = id => id.startsWith("cloud-") && !["cloud-baidu", "cloud-youdao"].includes(id);
   let cloudChoices = [];
   async function refreshCloudChoices() {
     try {
-      const list = live ? await invoke("cloud_choices") : ["tencent", "llm"];
+      const list = live ? await invoke("cloud_choices") : Object.keys(SERVICE_ENGINES).filter(manualCloud).map(id => SERVICE_ENGINES[id]);
       if (Array.isArray(list)) cloudChoices = list;
     } catch { /* Leave the last successful list intact while offline. */ }
   }
   function availableServices(settings) {
     const ready = {
-      "cloud-tencent": cloudChoices.includes("tencent") || settings.service === "cloud-tencent",
-      "cloud-llm": cloudChoices.includes("llm") || settings.service === "cloud-llm",
       "api-baidu": settings.apiBaidu?.appId?.trim() && settings.apiBaidu.apiKey?.trim(),
       "api-openai": settings.apiOpenai?.model?.trim() && settings.apiOpenai.apiKey?.trim(),
     };
-    return Object.keys(SERVICE_ENGINES).filter(id => !(id in ready) || ready[id]);
+    return Object.keys(SERVICE_ENGINES).filter(id => manualCloud(id)
+      ? cloudChoices.includes(SERVICE_ENGINES[id]) || settings.service === id
+      : !(id in ready) || ready[id]);
   }
-  window.Glossy = { live, invoke, listen, readSettings, stripTags, refreshCloudChoices, availableServices, SERVICE_ENGINES };
+  window.Glossy = { live, invoke, listen, readSettings, stripTags, manualCloud, refreshCloudChoices, availableServices, SERVICE_ENGINES };
   window.Glossy.preview = !live;
   previewSubtitleLine();
   previewSubtitleBoxes();

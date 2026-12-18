@@ -895,6 +895,9 @@ body.dragging .card::before {
 
 /* The engines the card can switch to, listed under the name that answered. */
 .service-menu {
+  max-height: calc(200px * var(--popup-font));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -907,6 +910,7 @@ body.dragging .card::before {
 }
 
 .service-item {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;

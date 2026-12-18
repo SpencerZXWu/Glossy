@@ -10,25 +10,8 @@
 
 export const CONTENT_TYPE = "application/json; charset=utf-8";
 
+import { hex, sha256Hex, hmacSha256 } from "./signing.js";
 const encoder = new TextEncoder();
-const HEX = Array.from({ length: 256 }, (_, index) => index.toString(16).padStart(2, "0"));
-
-function hex(bytes) {
-  let out = "";
-  for (const byte of bytes) out += HEX[byte];
-  return out;
-}
-
-async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
-  return hex(new Uint8Array(digest));
-}
-
-async function hmacSha256(key, text) {
-  const imported = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", imported, encoder.encode(text));
-  return new Uint8Array(mac);
-}
 
 /**
  * The headers one Tencent API call needs, signature and all.

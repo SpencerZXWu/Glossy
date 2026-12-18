@@ -51,8 +51,15 @@ pub fn served(service: Service) -> &'static [&'static str] {
             "en", "zh-CN", "zh-TW", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "tr", "ar",
             "hi", "th", "vi", "id", "ms",
         ],
-        // An OpenAI-compatible model is not limited by a vendor table.
-        Service::ApiOpenAi | Service::CloudLlm => &ALL,
+        Service::CloudQwen | Service::CloudVolc => &[
+            "en", "zh-CN", "ja", "ko", "fr", "de", "es", "pt", "it", "ru",
+        ],
+        Service::CloudCaiyun => &["en", "zh-CN", "zh-TW", "ja", "ko"],
+        Service::ApiOpenAi
+        | Service::CloudLlm
+        | Service::CloudDeepSeek
+        | Service::CloudMicrosoft
+        | Service::CloudNiuTrans => &ALL,
         Service::Offline => &OFFLINE,
     }
 }

@@ -231,9 +231,11 @@ test("t ignores extra arguments and substitutes inside Chinese text", () => {
 test("providerName is case-insensitive and localized", () => {
   i18n.set("en");
   assert.equal(i18n.providerName("GOOGLE"), "Google");
+  assert.equal(i18n.providerName("caiyun"), "Caiyun Translate");
   i18n.set("zh");
   assert.equal(i18n.providerName("baidu"), "百度翻译");
   assert.equal(i18n.providerName("Youdao"), "有道翻译");
+  assert.equal(i18n.providerName("caiyun"), "彩云小译");
   i18n.set("en");
 });
 

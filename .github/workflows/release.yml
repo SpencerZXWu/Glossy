@@ -173,7 +173,9 @@ jobs:
             exit 0
           }
 
-          gh release create $tag --title "Glossy $version" --notes-file $notes --verify-tag @assets
+          $title = node src/js/versions.js $version
+          if ($LASTEXITCODE -ne 0 -or !$title) { throw "Cannot resolve release name" }
+          gh release create $tag --title $title --notes-file $notes --verify-tag @assets
           if ($LASTEXITCODE -ne 0) { throw "gh release create $tag failed." }
 
           Write-Host "Published $tag with $($assets.Count) asset(s)."
