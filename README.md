@@ -8,6 +8,7 @@
 
 ***The old version no longer supports downloading, please download the [latest version](https://github.com/SpencerZXWu/Glossy/releases/latest)***
 
+### [下载](#download_cn)  [Download](#download_en)
 
 [English](#en) · [中文](#zh-cn)
 
@@ -1500,3 +1501,17 @@ release/
 ## 许可证
 
 [MIT](./LICENSE) © 2026 Spencer Wu
+
+
+
+<a id="download_cn"></a>
+# 下载
+[下载最新exe](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64-setup.exe)
+[下载最新msi](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_en-US.msi)
+[下载最新zip](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_portable.zip)
+
+<a id="download_en"></a>
+# Download
+[download latest exe](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64-setup.exe)
+[download latest msi](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_en-US.msi)
+[download latest zip](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_portable.zip)
