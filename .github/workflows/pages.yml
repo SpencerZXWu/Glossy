@@ -5,7 +5,11 @@ on:
     paths:
       - 'site/**'
       - 'scripts/prepare-site.mjs'
-      - 'src/js/versions.js'
+      - 'scripts/site-preview.mjs'
+      - 'src/popup.html'
+      - 'src/styles/**'
+      - 'src/js/**'
+      - 'src/images/logo.png'
       - '.github/workflows/pages.yml'
   release:
     types: [published]

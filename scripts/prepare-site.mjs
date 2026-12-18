@@ -1,6 +1,7 @@
 // The checked-in HTML works on its own. Refresh the copy in the Pages runner.
 import { readFileSync, writeFileSync } from "node:fs";
 import versionTitle from "../src/js/versions.js";
+import "./site-preview.mjs";
 
 const release = JSON.parse(readFileSync(0, "utf8"));
 const tag = release.tag_name;
