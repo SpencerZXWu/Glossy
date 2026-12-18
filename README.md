@@ -8,7 +8,7 @@
 
 ***The old version no longer supports downloading, please download the [latest version](https://github.com/SpencerZXWu/Glossy/releases/latest)***
 
-### [下载](#download_cn)  [Download](#download_en)
+### [官网与使用指南 · Website](https://spencerzxwu.github.io/Glossy/) · [下载](#download_cn) · [Download](#download_en)
 
 [English](#en) · [中文](#zh-cn)
 

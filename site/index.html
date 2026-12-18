@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glossy · Windows 划词翻译与截图翻译</title>
+  <meta name="description" content="Glossy 是一款免费开源的 Windows 翻译工具。下载 Windows 安装包或便携版，了解划词翻译、截图识别、中英离线翻译和常用快捷键。">
+  <link rel="icon" href="./logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./site.js" defer></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.6 12.4C-1.7 6.6 6.3-.7 12 5.6 17.7-.7 25.7 6.6 20.4 12.4Z"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4L7 14.5l-5-5 7-1Z"/></symbol>
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
+  <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 10V8h8v2m-4-2v8m-2 0h4"/></symbol>
+  <symbol id="cursor" viewBox="0 0 24 24"><path d="m4 3 6 18 3-8 8-3Z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10ZM13 3v7h7M8 13h7m-7 4h5"/></symbol>
+  <symbol id="offline" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M9 10l2 2 4-4"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a href="#top" class="brand"><img src="./logo.png" alt="">Glossy</a>
+  <nav aria-label="主导航">
+    <a href="#features">功能指南</a><a href="#start">快速上手</a><a href="#keys">快捷键</a><a href="#faq">常见问题</a>
+  </nav>
+  <div class="links">
+    <a class="sponsor" href="https://afdian.com/a/Glossy"><svg><use href="#heart"/></svg>赞助</a>
+    <a href="https://github.com/SpencerZXWu/Glossy" aria-label="GitHub 仓库"><svg><use href="#github"/></svg></a>
+    <a class="nav-download" href="#download">下载</a>
+  </div>
+</div></header>
+<main>
+<section class="hero">
+  <svg id="waves" viewBox="0 0 1500 600" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <div class="wrap intro">
+    <div class="copy">
+      <a class="version" href="https://github.com/SpencerZXWu/Glossy/releases/tag/v3.1.0">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r="1"/></svg>
+        <span>v3.1.0</span> 钇 Yttrium <svg><use href="#arrow"/></svg>
+      </a>
+      <h1>划词即译，<br><span>专注阅读。</span></h1>
+      <p>Glossy 是一款免费开源的 Windows 翻译工具。<br>选中文字，或截取屏幕，在原文旁就能看到译文。</p>
+      <div class="actions"><a class="btn primary" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64-setup.exe"><svg><use href="#down"/></svg>下载 Windows 版</a><a class="btn" href="#start">快速上手 <svg><use href="#arrow"/></svg></a></div>
+      <div class="meta">Windows 11 · x64 <i></i> <a href="#download">便携版 / MSI</a></div>
+    </div>
+    <div class="demo" aria-label="划词翻译示例">
+      <div class="paper">
+        <div class="paper-top"><svg><use href="#book"/></svg> READING NOTES <b>01</b></div>
+        <div class="passage" lang="en">Finding a book you never knew<br>you needed is <mark>serendipity<svg viewBox="0 0 24 24"><use href="#cursor"/></svg></mark>.</div>
+        <div class="lines"></div>
+      </div>
+      <div class="translation">
+        <div class="word"><strong lang="en">serendipity</strong><button id="speak" aria-label="朗读 serendipity" title="朗读"><svg><use href="#volume"/></svg></button><button id="save" aria-label="收藏示例单词" aria-pressed="false" title="在此浏览器收藏示例"><svg><use href="#star"/></svg></button></div>
+        <div class="phonetic">/ˌser.ənˈdɪp.ə.ti/</div>
+        <div class="meaning"><em>n.</em> <span>机缘巧合；意外的美好发现</span><button id="copy" aria-label="复制释义" title="复制释义"><svg><use href="#copy"/></svg></button></div>
+        <div class="card-bottom"><span role="status">英语 → 简体中文</span><b><img src="./logo.png" alt="">Glossy</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="features" class="wrap block">
+  <div class="section-title"><h2>功能指南</h2><a href="#keys">查看快捷键 <svg><use href="#arrow"/></svg></a></div>
+  <div class="grid">
+    <details><summary><svg><use href="#cursor"/></svg>划词翻译</summary><p>拖动选中一句话，或双击一个单词，点击选区下方的 Glossy 图标。也可以按 <kbd>Ctrl + Alt + C</kbd> 直接翻译选中的文字。</p></details>
+    <details><summary><svg><use href="#scan"/></svg>截图翻译</summary><p>先在「离线资源」下载识别引擎和所需语言。按 <kbd>Ctrl + Alt + Q</kbd> 框选图片或视频中的文字，校对识别结果后翻译。</p></details>
+    <details><summary><svg><use href="#file"/></svg>文档翻译</summary><p>打开「文档翻译」并选择文件。对于扫描件或只有图片的页面，可改用截图翻译，框选需要阅读的段落。</p></details>
+    <details><summary><svg><use href="#copy"/></svg>文本与剪贴板</summary><p>在「文本翻译」中输入或粘贴文字，按 Enter 翻译，Shift + Enter 换行。也可从托盘菜单选择「翻译剪贴板」。</p></details>
+    <details><summary><svg><use href="#offline"/></svg>离线翻译</summary><p>在「离线资源」下载中英离线翻译包，再到「翻译服务」选择离线翻译。首次下载需要网络，之后就能断网翻译。</p></details>
+    <details><summary><svg><use href="#star"/></svg>收藏与生词本</summary><p>点击翻译卡片上的星标即可收藏。打开「生词本」复习收藏的内容，在「历史记录」里查找之前的译文。</p></details>
+  </div>
+</section>
+<section class="band"><div class="wrap paired block">
+  <div id="start"><h2>快速上手</h2>
+    <ol>
+      <li><b>下载并打开 Glossy</b><p>选择下方的 EXE 安装包。首次打开后，确认「常规与划词」中的划词翻译已开启。</p></li>
+      <li><b>选好语言和翻译服务</b><p>打开「翻译服务」，设置目标语言，选择百度、有道、DeepSeek 或彩云小译。使用内置服务无需填写个人密钥。</p></li>
+      <li><b>试着翻译一句话</b><p>回到正在阅读的网页，选中文字并点击 Glossy 图标。看完按 Esc 收起弹窗，继续阅读。</p></li>
+    </ol>
+  </div>
+  <div id="keys"><h2>默认快捷键</h2>
+    <dl>
+      <dt>翻译选区或剪贴板</dt><dd>Ctrl + Alt + C</dd>
+      <dt>截图翻译</dt><dd>Ctrl + Alt + Q</dd>
+      <dt>打开设置</dt><dd>Ctrl + Alt + G</dd>
+      <dt>翻译输入的文字</dt><dd>Enter</dd>
+      <dt>关闭翻译弹窗</dt><dd>Esc</dd>
+    </dl>
+    <p>组合键有冲突？在「快捷键」中点击「录制」，按下新的组合键。</p>
+  </div>
+</div></section>
+<section id="faq" class="wrap block">
+  <div class="section-title"><h2>常见问题</h2><a href="https://github.com/SpencerZXWu/Glossy/issues">反馈问题 <svg><use href="#arrow"/></svg></a></div>
+  <details><summary>打开后没看到窗口，怎么找到 Glossy？</summary><p>关闭设置窗口后，Glossy 会留在系统托盘中。点击任务栏时钟旁的向上箭头，找到 Glossy 图标，或按 Ctrl + Alt + G。</p></details>
+  <details><summary>划词后为什么没有显示翻译图标？</summary><p>先在普通网页中选择两个以上的英文字符。确认划词翻译已开启，并检查「常规与划词」中的划词范围和忽略设置。图片中的文字请使用截图翻译。</p></details>
+  <details><summary>内置翻译服务能免费用吗？</summary><p>可以，公共服务有使用额度。达到上限时可切换到本地离线翻译，也可以在「翻译服务」中配置自己的 API 密钥。彩云小译要求原文或译文为中文。</p></details>
+  <details><summary>截图和文字会上传吗？</summary><p>截图识别在本机完成。选择在线翻译时，待翻译文字会发送至对应的服务。敏感内容建议选择离线翻译。<a href="https://github.com/SpencerZXWu/Glossy/blob/main/PRIVACY.md">查看隐私说明</a></p></details>
+  <details><summary>下载后 Windows 提示未知发布者怎么办？</summary><p>当前安装包没有代码签名。请核对下载来源，在 PowerShell 中用 <code>Get-FileHash 文件路径</code> 计算 SHA-256，与下方的校验文件对照。如果不一致，请勿运行。</p></details>
+</section>
+<section class="band" id="download"><div class="wrap block">
+  <div class="section-title"><h2>下载 Glossy</h2><a href="https://github.com/SpencerZXWu/Glossy/releases">版本记录 <svg><use href="#arrow"/></svg></a></div>
+  <div class="grid">
+    <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64-setup.exe">安装版 EXE <svg><use href="#down"/></svg><small>推荐个人使用，按向导完成安装。</small></a>
+    <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_portable.zip">便携版 ZIP <svg><use href="#down"/></svg><small>完整解压后运行 glossy.exe，保留同目录的 DLL 文件。</small></a>
+    <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/Glossy_3.1.0_x64_en-US.msi">部署版 MSI <svg><use href="#down"/></svg><small>适合通过安装脚本或组策略批量部署。</small></a>
+  </div>
+  <p>Windows 11 x64 · 需要 WebView2 <a href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.0/SHA256SUMS.txt">SHA-256 校验文件</a></p>
+</div></section>
+</main>
+<footer class="wrap"><span>Glossy · MIT License</span><a href="https://github.com/SpencerZXWu/Glossy">GitHub</a><a href="https://afdian.com/a/Glossy">爱发电</a><a href="#top">回到顶部 ↑</a></footer>
+</body></html>
