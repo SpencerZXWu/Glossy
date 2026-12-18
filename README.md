@@ -41,6 +41,8 @@ translation under the cursor.
   the card, or the button under its translation side — so a message being typed or a
   draft is translated without retyping it.
 
+  <div align="center">:heart: Like Glossy? Buy the developer a cup of coffee on <a href="https://afdian.com/a/Glossy" target="_blank">Afdian</a></div>   
+
 ## Install
 
 Download the latest release from
@@ -975,6 +977,8 @@ What the app sends where is described in [PRIVACY.md](./PRIVACY.md).
 - 以句末标点（`.`, `?`, `!`, `。` 等）结尾的选区，无论多短，都按句子翻译。
 - 要翻译的文字除了划词，还可以来自剪贴板（**Ctrl+Alt+C**）、屏幕上框出的区域（**Ctrl+Alt+Q**）、整个文件，或者窗口里的输入框。
 - 译文可以**写回它原本所在的位置**——在卡片里按 Ctrl+Enter，或点译文那一侧下方的按钮——正在写的一条消息、一份草稿不必再打一遍。
+
+  <div align="center">:heart: 喜欢Glossy? 可以在<a href="https://afdian.com/a/Glossy" target="_blank">爱发电</a>请开发者喝杯咖啡</div>
 
 ## 安装
 
