@@ -3,6 +3,7 @@
  * follows the cursor and closes itself when the user clicks elsewhere.
  */
 (function (Glossy) {
+  const motion = Glossy.createMotion(true);
   const card = document.getElementById("card");
   const content = document.getElementById("content");
   const headword = document.getElementById("headword");
@@ -183,6 +184,7 @@
 
   /** Pushes the look-and-feel settings into the stylesheet. */
   function applyAppearance() {
+    motion.apply(preferences.disabledMotion);
     const root = document.documentElement;
 
     GlossyTheme.apply({
@@ -461,9 +463,9 @@
     Glossy.invoke("popup_painted").catch(() => {});
   }
 
-  async function run(selection) {
+  async function run(selection, replaceSelection = canOverwrite) {
     const value = String(selection || "").trim();
-    if (value.length < minimumLength()) return;
+    if (!value || (replaceSelection && value.length < minimumLength())) return;
 
     text = value;
     current = null;
@@ -471,9 +473,7 @@
     // on has nothing to do with this one.
     historyId = null;
     historySteps = { older: false, newer: false };
-    // The card is the answer to a selection the program in front still has,
-    // so the translation can take its place.
-    showWriteBack(true);
+    showWriteBack(replaceSelection);
     // Redrawing the card throws the list away with it, so it is forgotten here
     // rather than removed.
     serviceMenu = null;
@@ -769,15 +769,7 @@
    * lists them. Which one is chosen lives in the single `service` setting, so
    * the backend is asked which entry that is instead of reading the file here.
    */
-  const SERVICES = ["cloud-baidu", "cloud-youdao", "google", "offline"];
-
-  /** The name each of them answers under, as the backend spells it. */
-  const SERVICE_ENGINES = {
-    "cloud-baidu": "baidu",
-    "cloud-youdao": "youdao",
-    google: "google",
-    offline: "offline",
-  };
+  const SERVICE_ENGINES = Glossy.SERVICE_ENGINES;
 
   /** The service list while it is open, and the name it was opened from. */
   let serviceMenu = null;
@@ -807,7 +799,9 @@
     const list = document.createElement("div");
     list.className = "service-menu";
     list.setAttribute("role", "menu");
-    SERVICES.forEach((id) => {
+    const services = () => Glossy.availableServices({ service: chosen });
+    const initial = services();
+    function serviceItem(id) {
       const item = document.createElement("button");
       item.type = "button";
       item.className = "service-item";
@@ -827,7 +821,16 @@
         if (event && typeof event.stopPropagation === "function") event.stopPropagation();
         chooseService(id);
       });
-      list.appendChild(item);
+      return item;
+    }
+    list.append(...initial.map(serviceItem));
+    Glossy.refreshCloudChoices().then(() => {
+      const updated = services();
+      if (serviceMenu?.list !== list || updated.join() === initial.join()) return;
+      const focused = initial[Array.from(list.children).indexOf(document.activeElement)];
+      list.replaceChildren(...updated.map(serviceItem));
+      if (focused) list.children[Math.max(0, updated.indexOf(focused))]?.focus();
+      place(false);
     });
 
     button.setAttribute("aria-expanded", "true");
@@ -846,17 +849,17 @@
    * so the item the engine is currently on takes the focus.
    */
   function keyboardMenu(list, button) {
-    const items = Array.from(list.children);
+    const items = list.children;
     if (!items.length) return;
     const at = (index) => {
       const item = items[(index + items.length) % items.length];
       if (item) item.focus();
     };
-    const chosen = items.findIndex((item) => item.getAttribute("aria-checked") === "true");
+    const chosen = Array.from(items).findIndex((item) => item.getAttribute("aria-checked") === "true");
     at(chosen === -1 ? 0 : chosen);
 
     list.addEventListener("keydown", (event) => {
-      const here = items.indexOf(document.activeElement);
+      const here = Array.from(items).indexOf(document.activeElement);
       if (event.key === "ArrowDown") {
         event.preventDefault();
         at(here + 1);
@@ -1008,7 +1011,7 @@
   badge.addEventListener("click", () => {
     const value = waiting;
     waiting = "";
-    run(value);
+    run(value, true);
   });
   settingsButton.addEventListener("click", () => {
     // A pinned card was asked to stay where it is, so it outlives the errand
@@ -1036,6 +1039,7 @@
   langSwap.addEventListener("click", swapLanguages);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (CSS.supports("selector(select:open)") && document.querySelector("select:open")) return;
     // Escape belongs to the innermost thing that is open: the list closes
     // first, and the card goes on the next press.
     if (serviceMenu) closeServiceMenu();
@@ -1069,20 +1073,10 @@
     closeServiceMenu();
   });
 
-  /**
-   * A rectangle that has been read, with nothing translated yet.
-   *
-   * The reading is done and cost nothing — it happened on this machine — but the
-   * translation is not paid for, and this is where the reader decides whether it
-   * is worth spending. What is on screen is the text that was read, the button
-   * that copies it, and one button that translates; nothing here starts a
-   * provider on its own, which is why the language bar is left off (changing a
-   * language there starts a translation) and why an edit of the text is not
-   * offered (leaving that field translates too).
-   */
+  // Keep the screenshot local until explicit confirmation.
   async function showRecognized(recognized) {
     const value = String(recognized || "").trim();
-    if (value.length < minimumLength()) return;
+    if (!value) return;
 
     const mine = ++ticket;
     clearTimeout(closeTimer);
@@ -1104,8 +1098,8 @@
       { sourceText: value },
       {
         provider: SERVICE_ENGINES[service],
-        // The one thing on this card that spends anything.
-        onTranslate: (chosen) => run(String(chosen || value)),
+        confirmKey: preferences.confirmKey,
+        onTranslate: (chosen) => run(chosen, false),
       },
     );
     size = { width: 0, height: 0 };
@@ -1127,7 +1121,7 @@
     // A selection on its own only puts the badge on screen; the click is what
     // buys a translation. A card that is pinned, and the shortcut, which the
     // user presses on purpose, translate straight away.
-    if (payload.immediate === true || pinned) run(value);
+    if (payload.immediate === true || pinned) run(value, true);
     else showBadge(value);
   });
 
@@ -1184,10 +1178,7 @@
     await place(true);
   });
 
-  // A screenshot that could not be read has no text to translate again, so its
-  // card only says what went wrong — with the engine named under it, because a
-  // screenshot that was refused is often refused by the engine's allowance and
-  // another one answers it.
+  // Failed recognition has no text to retry.
   Glossy.listen("glossy://popup-error", async (event) => {
     resetLanguages();
     clearTimeout(closeTimer);
@@ -1256,6 +1247,9 @@
 
   /** Renders a sample card when the page is opened outside of Tauri. */
   function preview() {
+    // Browser previews lack the native window that normally resizes to the card.
+    card.style.maxWidth = "100%";
+    card.style.maxHeight = "calc(100vh - 20px)";
     const sample = new URLSearchParams(location.search).get("sample") || "word";
     document.body.dataset.state = sample;
 

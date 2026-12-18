@@ -64,18 +64,7 @@ Nothing else is uploaded, and there is no account, no analytics and no telemetry
 
 ### What happens when a service's free quota runs out?
 
-The two server-backed entries count the characters they translate per device, per address
-and in total, per day, and those counters start over at 00:00 UTC. When one of them hits its
-cap the relay refuses the request, and the card shows "The free cloud translation quota for
-today is used up". With **Ask another service when the chosen one fails** on — which is the
-default — Glossy does not stop there: it tries the other engines in the order the settings
-put them in, and when one of them answers, the card's footer names the engine that answered
-while the line under it names the one that did not and why (`its allowance is used up`, …);
-the same line is written to `glossy.log`. The choice itself does not move — the service you
-picked stays the configured one. Turning the fallback off shows the failure as a failure.
-The settings window also shows what is left of today's allowance next to the dropdown, with
-a `Check again` button. To keep translating past the shared allowance, pick another entry,
-wait for 00:00 UTC, or deploy your own relay from `server/`.
+When a service is unavailable, Glossy tries the other services in your fallback order if enabled. You can also switch services or use a downloaded offline pack. The app does not display a daily balance.
 
 ### What is stored on my computer, and where?
 
@@ -258,15 +247,7 @@ Glossy 其它会联网的地方还有：
 
 ### 当某个服务的免费额度用完时会发生什么？
 
-走服务器的那两个渠道会按设备、按地址、按总量分别统计每天翻译过的字符数，这些计数器会在
-UTC 00:00 重新开始。其中任何一个碰到当天上限时，中转服务会拒绝这次请求，卡片上会显示
-「今天的免费云端翻译额度已用完」。在**所选服务失败时改用其他服务**打开时（这是默认值），
-Glossy 不会就此停下：它会按设置里排好的顺序去试其它引擎；某个引擎答上来之后，卡片底部会写明
-是谁作答的，它下面那一行则写明是谁没有作答、以及原因（`它的额度已用尽`……），同一行也会写进
-`glossy.log`。你的选择本身不会移动：你选中的服务仍然是配置里的那一个。把这个开关关掉，失败
-就会原样显示成失败。设置窗口还会在下拉框旁边显示今天还剩多少额度，配一个「重新检查」按钮。
-想越过这份共享额度继续翻译，可以换一个选项、等 UTC 00:00，或者用 `server/` 部署一份自己的
-中转服务。
+当翻译服务暂时不可用时，如果已开启备用服务，Glossy 会按你设置的顺序尝试其他服务。也可以手动切换服务，或使用已下载的离线翻译包。应用不显示每日余额。
 
 ### 我的电脑上存了什么，存在哪里？
 

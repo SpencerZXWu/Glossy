@@ -77,7 +77,7 @@ test("spec falls back on the default combination", () => {
   assert.equal(keycombo.spec(""), keycombo.DEFAULT_CONFIRM);
   assert.equal(keycombo.spec(null), keycombo.DEFAULT_CONFIRM);
   assert.equal(keycombo.spec("Enter"), "Enter");
-  assert.equal(keycombo.DEFAULT_CONFIRM, "Ctrl+Enter");
+  assert.equal(keycombo.DEFAULT_CONFIRM, "Enter");
 });
 
 test("capture spells a combination the way the backend parses it", () => {

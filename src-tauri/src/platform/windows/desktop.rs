@@ -145,6 +145,10 @@ pub fn is_foreground(handle: Handle) -> bool {
     unsafe { GetForegroundWindow() == handle.to_hwnd() }
 }
 
+pub fn foreground_handle() -> Handle {
+    Handle(unsafe { GetForegroundWindow() }.0 as isize)
+}
+
 /// True when one of our own windows currently owns the foreground.
 pub fn foreground_is_self() -> bool {
     unsafe {

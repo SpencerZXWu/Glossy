@@ -29,7 +29,8 @@ pub const MIN_SELECTION_LEN: usize = 2;
 /// credential map, which no service in this build asks for. Everything a file
 /// said with them is migrated into `service`; nothing else about a `1.x` file
 /// changes.
-pub const FORMAT_VERSION: u32 = 2;
+/// Version 3 migrates the old default confirmation shortcut to Enter.
+pub const FORMAT_VERSION: u32 = 3;
 
 /// Where a translation comes from.
 ///
@@ -51,6 +52,10 @@ pub enum Service {
     /// Glossy's own server, asking Youdao.
     #[serde(rename = "cloud-youdao")]
     CloudYoudao,
+    #[serde(rename = "cloud-tencent")]
+    CloudTencent,
+    #[serde(rename = "cloud-llm")]
+    CloudLlm,
     /// The free public Google endpoint.
     Google,
     /// Baidu, on the APP ID and key the reader filled in themselves. The same
@@ -58,8 +63,6 @@ pub enum Service {
     /// what the two entries are named for.
     #[serde(rename = "api-baidu")]
     ApiBaidu,
-    /// An OpenAI compatible endpoint the reader named, which is one entry
-    /// because one entry covers every service that speaks that protocol.
     #[serde(rename = "api-openai")]
     ApiOpenAi,
     /// The models on this machine, which translate Chinese and English and
@@ -75,9 +78,11 @@ impl Service {
     /// credentials of the reader's own are in it as well: what keeps them off
     /// the dropdown until they are filled in is the window and
     /// [`Settings::sanitized`], not this list.
-    pub const ALL: [Service; 6] = [
+    pub const ALL: [Service; 8] = [
         Service::CloudBaidu,
         Service::CloudYoudao,
+        Service::CloudTencent,
+        Service::CloudLlm,
         Service::Google,
         Service::ApiBaidu,
         Service::ApiOpenAi,
@@ -89,6 +94,8 @@ impl Service {
         match self {
             Service::CloudBaidu => "cloud-baidu",
             Service::CloudYoudao => "cloud-youdao",
+            Service::CloudTencent => "cloud-tencent",
+            Service::CloudLlm => "cloud-llm",
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
@@ -108,6 +115,8 @@ impl Service {
         match self {
             Service::CloudBaidu => "baidu",
             Service::CloudYoudao => "youdao",
+            Service::CloudTencent => "tencent",
+            Service::CloudLlm => "llm",
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
@@ -229,6 +238,7 @@ pub struct ChatApi {
     pub endpoint: String,
     pub api_key: String,
     pub model: String,
+    pub extra_params: String,
 }
 
 /// Address a fresh install points the OpenAI compatible entry at.
@@ -240,6 +250,7 @@ impl Default for ChatApi {
             endpoint: DEFAULT_CHAT_ENDPOINT.to_string(),
             api_key: String::new(),
             model: String::new(),
+            extra_params: String::new(),
         }
     }
 }
@@ -258,7 +269,41 @@ impl ChatApi {
             endpoint: self.endpoint.trim().trim_end_matches('/').to_string(),
             api_key: self.api_key.trim().to_string(),
             model: self.model.trim().to_string(),
+            extra_params: self.extra_params.trim().to_owned(),
         }
+    }
+
+    pub fn request_parameters(&self) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+        let raw = self.extra_params.trim();
+        let mut params = if raw.is_empty() {
+            serde_json::Map::new()
+        } else {
+            serde_json::from_str(raw)
+                .map_err(|_| "请用 JSON 对象填写自定义 API 请求参数。".to_owned())?
+        };
+        for field in [
+            "model",
+            "messages",
+            "stream",
+            "api_key",
+            "apiKey",
+            "authorization",
+        ] {
+            if params.contains_key(field) {
+                return Err(format!("请从自定义 API 请求参数中移除 {field}。"));
+            }
+        }
+        match params.get("temperature") {
+            None => {
+                params.insert("temperature".into(), serde_json::json!(0.2));
+            }
+            Some(serde_json::Value::Null) => {
+                params.remove("temperature");
+            }
+            Some(value) if !value.is_number() => return Err("temperature 应为数字或 null。".into()),
+            _ => {}
+        }
+        Ok(params)
     }
 
     /// The completion URL this entry asks, which the client builds and the
@@ -438,28 +483,15 @@ pub fn ignores_process(names: &[String], process: &str) -> bool {
 
 /// The combination that translates what has been typed, when the file says
 /// nothing usable.
-pub const DEFAULT_CONFIRM_KEY: &str = "Ctrl+Enter";
+pub const DEFAULT_CONFIRM_KEY: &str = "Enter";
 
-/// The modifiers a combination may hold, spelled the way the window records
-/// them, and the one of them every combination has to hold at least one of.
+/// Allowed modifiers for custom shortcuts.
 const CONFIRM_MODIFIERS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Win"];
 
-/// Normalizes the combination that translates typed text.
-///
-/// Both boxes this key acts in are multi-line — the card's grey original and the
-/// **Translate text** box — so `Enter` alone has to keep starting a new line and
-/// a combination without a modifier is not a combination here at all. Anything
-/// that cannot be a combination, and anything that would take the newline away,
-/// falls back on the default rather than leaving the reader with a key that
-/// cannot work.
-///
-/// The spelling is not rebuilt, only checked: what the window records is already
-/// the spelling the rest of the app reads, and a hand edit that spells it
-/// differently (`ctrl+enter`) is left alone so the matching in the window is the
-/// only place that has to know how it is written.
+/// Only the local confirmation shortcut accepts Enter without a modifier.
 pub fn confirm_key(value: &str) -> String {
     let text = value.trim();
-    if text.is_empty() {
+    if text.is_empty() || text.eq_ignore_ascii_case("Enter") {
         return DEFAULT_CONFIRM_KEY.to_string();
     }
     let parts: Vec<&str> = text
@@ -661,14 +693,7 @@ pub struct Settings {
     pub hotkey_settings: String,
     /// Accelerator such as `Ctrl+Alt+Q` that starts a screenshot translation.
     pub hotkey_ocr: String,
-    /// Combination such as `Ctrl+Enter` that translates the text the reader has
-    /// typed or pasted, in the floating card and in the settings window.
-    ///
-    /// It is not a global accelerator: both windows see it themselves while the
-    /// caret is in a text box, so nothing is registered with Windows and no
-    /// other program ever feels it. A combination without a modifier is refused
-    /// on the way in, because both boxes are multi-line and `Enter` alone has to
-    /// stay the key that starts a new line.
+    /// Local translation shortcut for the main editor and popup original.
     pub confirm_key: String,
     /// Which languages the on-machine recogniser may read with.
     ///
@@ -680,12 +705,7 @@ pub struct Settings {
     /// holds at least one language; a name this build does not offer is
     /// dropped.
     pub ocr_packs: Vec<String>,
-    /// Whether the features that are still being built are on show.
-    ///
-    /// Nothing about it reaches a user: the switch is turned on by typing a key
-    /// into its field, and a build in which it is off behaves exactly as it did
-    /// before any of those features existed. What it hides is the **Subtitles**
-    /// page, which reads a part of the screen over and over.
+    /// Show experimental subtitles and diagnostic tools in the sidebar.
     pub developer_mode: bool,
     /// The language the subtitles are written in.
     pub subtitle_source_lang: String,
@@ -711,6 +731,8 @@ pub struct Settings {
     pub sentence_pairs: bool,
     /// Draw the popup without the blocks that are only nice to have.
     pub compact_popup: bool,
+    /// Optional interface effects the user has turned off.
+    pub disabled_motion: Vec<String>,
     /// Speaking rate of the pronunciation buttons, -10 (slowest) to 10.
     pub speech_rate: i32,
 }
@@ -764,6 +786,7 @@ impl Default for Settings {
             word_sentence: false,
             sentence_pairs: false,
             compact_popup: false,
+            disabled_motion: Vec::new(),
             speech_rate: 0,
         }
     }
@@ -800,8 +823,8 @@ impl Settings {
 
     /// The credentials the chosen entry translates with, or nothing when the
     /// choice needs none.
-    pub fn api_credentials(&self) -> Option<ApiCredentials<'_>> {
-        match self.service {
+    pub fn api_credentials_for(&self, service: Service) -> Option<ApiCredentials<'_>> {
+        match service {
             Service::ApiBaidu if !self.api_baidu.is_empty() => {
                 Some(ApiCredentials::Baidu(&self.api_baidu))
             }
@@ -854,6 +877,7 @@ impl Settings {
     /// for the same reason: neither is a place to leave a key in the open.
     pub fn protected_for_storage(&self) -> Settings {
         let mut stored = self.clone();
+        stored.developer_mode = false;
         for (name, field, value) in stored.stored_credentials() {
             if value.is_empty() || crate::platform::secrets::is_protected(value) {
                 continue;
@@ -890,7 +914,7 @@ impl Settings {
     pub fn service_order(&self) -> Vec<Service> {
         let active = self.service();
         let mut order = vec![active];
-        if self.fallback_enabled {
+        if self.fallback_enabled && !matches!(active, Service::CloudTencent | Service::CloudLlm) {
             for service in &self.fallback_order {
                 if !order.contains(service) {
                     order.push(*service);
@@ -1058,6 +1082,15 @@ impl Settings {
                 stored.remove(key);
             }
         }
+        // Migrate the old default once. A later choice of Ctrl+Enter stays saved.
+        if from < 3
+            && stored
+                .get("confirmKey")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|key| key.trim().eq_ignore_ascii_case("Ctrl+Enter"))
+        {
+            stored.remove("confirmKey");
+        }
         // Whatever the file said, the shape read from here on is the current
         // one, and the next save writes that number back.
         stored.insert(
@@ -1169,6 +1202,14 @@ impl Settings {
     }
 
     pub fn sanitized(mut self) -> Settings {
+        self.disabled_motion.retain(|name| {
+            matches!(
+                name.as_str(),
+                "orbit" | "interaction" | "light" | "navigation" | "buttons" | "popup" | "other"
+            )
+        });
+        self.disabled_motion.sort_unstable();
+        self.disabled_motion.dedup();
         if self.target_lang.trim().is_empty() {
             self.target_lang = default_target_lang();
         } else {
@@ -1261,7 +1302,7 @@ impl Settings {
         let mut seen: Vec<Service> = Vec::new();
         self.fallback_order.retain(|service| {
             let usable = match service {
-                Service::Offline => false,
+                Service::Offline | Service::CloudTencent | Service::CloudLlm => false,
                 Service::ApiBaidu => baidu,
                 Service::ApiOpenAi => chat,
                 _ => true,
@@ -1300,8 +1341,18 @@ mod tests {
     }
 
     #[test]
-    fn a_confirmation_key_needs_a_modifier_and_a_key() {
+    fn motion_choices_survive_settings_round_trip() {
+        assert!(Settings::parse("{}").disabled_motion.is_empty());
+        let prefs = Settings::parse(r#"{"disabledMotion":["popup","orbit","popup","unknown"]}"#)
+            .sanitized();
+        let saved = serde_json::to_string(&prefs).unwrap();
+        assert_eq!(Settings::parse(&saved).disabled_motion, ["orbit", "popup"]);
+    }
+
+    #[test]
+    fn local_confirmation_accepts_enter_or_a_modified_key() {
         let usable = [
+            "Enter",
             "Ctrl+Enter",
             "Alt+Enter",
             "Ctrl+Shift+Enter",
@@ -1316,13 +1367,10 @@ mod tests {
     }
 
     #[test]
-    fn a_confirmation_key_that_would_swallow_the_newline_falls_back() {
-        // Both boxes are multi-line, so a bare Enter has to keep starting a new
-        // line, and anything that is not a combination at all is not one here.
+    fn malformed_confirmation_shortcuts_fall_back_to_enter() {
         for value in [
             "",
             "   ",
-            "Enter",
             "Ctrl",
             "Ctrl+",
             "Ctrl++",
@@ -1346,10 +1394,12 @@ mod tests {
         assert_eq!(settings.confirm_key, "Alt+Enter");
         // A file that names something unusable is read as the default rather
         // than kept: the reader can always record another one.
-        let broken = Settings::parse("{\"confirmKey\":\"Enter\"}");
+        let broken = Settings::parse("{\"confirmKey\":\"Ctrl++\"}");
         assert_eq!(broken.confirm_key, DEFAULT_CONFIRM_KEY);
-        let spaced = Settings::parse("{\"confirmKey\":\"  Ctrl+Enter  \"}");
-        assert_eq!(spaced.confirm_key, "Ctrl+Enter");
+        let spaced = Settings::parse(r#"{"formatVersion":2,"confirmKey":"  Ctrl+Enter  "}"#);
+        assert_eq!(spaced.confirm_key, "Enter");
+        let custom = Settings::parse(r#"{"formatVersion":3,"confirmKey":"Ctrl+Enter"}"#);
+        assert_eq!(custom.confirm_key, "Ctrl+Enter");
     }
 
     #[test]
@@ -1994,7 +2044,7 @@ mod tests {
         // window can show.
         let settings = Settings::parse("{\"service\":\"api-baidu\"}");
         assert_eq!(settings.service(), Service::CloudBaidu);
-        assert!(settings.api_credentials().is_none());
+        assert!(settings.api_credentials_for(settings.service()).is_none());
 
         // With the credentials in the file it stands.
         let filled = Settings::parse(
@@ -2003,7 +2053,7 @@ mod tests {
         );
         assert_eq!(filled.service(), Service::ApiOpenAi);
         assert!(matches!(
-            filled.api_credentials(),
+            filled.api_credentials_for(filled.service()),
             Some(ApiCredentials::Chat(_))
         ));
     }
@@ -2029,6 +2079,7 @@ mod tests {
                 endpoint: "https://api.deepseek.com/v1/".to_string(),
                 api_key: "sk-secret".to_string(),
                 model: "deepseek-chat".to_string(),
+                extra_params: r#"{"temperature":0.6}"#.into(),
             },
             ..Settings::default()
         };
@@ -2050,6 +2101,10 @@ mod tests {
         assert_eq!(read.api_baidu.app_id, "2024");
         assert_eq!(read.api_baidu.api_key, "baidu-secret");
         assert_eq!(read.api_openai.api_key, "sk-secret");
+        assert_eq!(
+            read.api_openai.extra_params,
+            settings.api_openai.extra_params
+        );
         assert_eq!(
             read.api_openai.completion_url(),
             "https://api.deepseek.com/v1/chat/completions"
@@ -2089,7 +2144,7 @@ mod tests {
         assert!(settings.reveal_credentials(), "the file is written again");
         assert!(settings.api_openai.api_key.is_empty());
         assert_eq!(settings.service(), Service::CloudBaidu);
-        assert!(settings.api_credentials().is_none());
+        assert!(settings.api_credentials_for(settings.service()).is_none());
     }
 
     #[test]

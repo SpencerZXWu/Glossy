@@ -668,8 +668,7 @@ pub fn translate(text: &str, source: &str, target: &str) -> Result<TranslationRe
     let dir = dir()?;
     if !pair_ready_in(&dir, pair) {
         return Err(
-            "The offline translation pack is not downloaded yet. It is on the Resources \
-             page of the settings window."
+            "The offline translation pack is not downloaded yet. Open Downloads to install it."
                 .to_string(),
         );
     }

@@ -1,5 +1,5 @@
 (function (Glossy) {
-  Glossy.createHistoryPanel = function ({ els, redrawing, keptIn, toggleKept, showToast, STAR_ICON, COPY_ICON, REMOVE_ICON }) {
+  Glossy.createHistoryPanel = function ({ els, redrawing, keptIn, toggleKept, showToast, onHistoryChanged, STAR_ICON, COPY_ICON, REMOVE_ICON }) {
     let history = [];
     /** Reads the history the backend keeps and shows it. */
     async function loadHistory() {
@@ -9,6 +9,7 @@
         history = [];
       }
       renderHistory();
+      onHistoryChanged?.();
     }
 
     /** The entries that match what the search box holds. */
@@ -129,6 +130,12 @@
       await loadHistory();
       showToast(Glossy.i18n.t("history.cleared"));
     }
-    return { loadHistory, renderHistory, historyButton, clearHistory };
+    function historyNeighbor(result, direction) {
+      if (!result) return null;
+      const index = history.findIndex(({ result: item }) =>
+        item.sourceText === result.sourceText && item.targetLang === result.targetLang);
+      return index < 0 ? null : history[index - direction] || null;
+    }
+    return { historyNeighbor, loadHistory, renderHistory, historyButton, clearHistory };
   };
 })(window.Glossy);

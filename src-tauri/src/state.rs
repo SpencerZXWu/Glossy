@@ -25,10 +25,13 @@ impl AppState {
     }
 
     pub fn settings(&self) -> Settings {
-        self.settings
+        let mut settings = self
+            .settings
             .lock()
             .map(|guard| guard.clone())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        settings.developer_mode = crate::developer::active();
+        settings
     }
 
     pub fn set_settings(&self, settings: Settings) {

@@ -47,8 +47,12 @@ pub fn served(service: Service) -> &'static [&'static str] {
         Service::Google => &ALL,
         // Baidu's own API takes the same list as Baidu's relay.
         Service::ApiBaidu => &BAIDU,
+        Service::CloudTencent => &[
+            "en", "zh-CN", "zh-TW", "ja", "ko", "fr", "de", "es", "pt", "it", "ru", "tr", "ar",
+            "hi", "th", "vi", "id", "ms",
+        ],
         // An OpenAI-compatible model is not limited by a vendor table.
-        Service::ApiOpenAi => &ALL,
+        Service::ApiOpenAi | Service::CloudLlm => &ALL,
         Service::Offline => &OFFLINE,
     }
 }

@@ -149,26 +149,26 @@ test("resolve treats any other preference as follow-the-system", () => {
 test("a freshly loaded module starts in English", () => {
   const fresh = loadFrontend({ files: ["i18n.js"] });
   assert.equal(fresh.Glossy.i18n.language(), "en");
-  assert.equal(fresh.Glossy.i18n.t("status.paused"), "Paused");
+  assert.equal(fresh.Glossy.i18n.t("status.paused"), "Selection off");
 });
 
 test("set switches the table used by t", () => {
   assert.equal(i18n.set("en"), "en");
-  assert.equal(i18n.t("status.paused"), "Paused");
+  assert.equal(i18n.t("status.paused"), "Selection off");
   assert.equal(i18n.set("zh"), "zh");
-  assert.equal(i18n.t("status.paused"), "已暂停");
+  assert.equal(i18n.t("status.paused"), "划词已暂停");
   assert.equal(i18n.t("popup.close"), "关闭");
   i18n.set("en");
-  assert.equal(i18n.t("status.paused"), "Paused");
+  assert.equal(i18n.t("status.paused"), "Selection off");
 });
 
 test("set maps a system preference through resolve", () => {
   env.setLocale("zh-TW", ["zh-TW"]);
   assert.equal(i18n.set("system"), "zh");
-  assert.equal(i18n.t("status.listening"), "监听中");
+  assert.equal(i18n.t("status.listening"), "划词已开启");
   env.setLocale("en-US", undefined);
   assert.equal(i18n.set("system"), "en");
-  assert.equal(i18n.t("status.listening"), "Listening");
+  assert.equal(i18n.t("status.listening"), "Selection on");
 });
 
 test("set records the language on the document element", () => {
@@ -190,7 +190,7 @@ test("t substitutes positional placeholders", () => {
   assert.equal(i18n.t("ignored.count.other", 3), "3 programs ignored.");
   assert.equal(
     i18n.t("hotkey.active", "Ctrl+Alt+C"),
-    "Active: Ctrl+Alt+C. Press it in any program to translate the selected text, or the clipboard when nothing is selected.",
+    "Press Ctrl+Alt+C to translate the selection or clipboard.",
   );
   assert.equal(i18n.t("ignored.count.other", 0), "0 programs ignored.");
 });
@@ -289,7 +289,7 @@ test("apply fills text, placeholders and titles from the dictionary", () => {
   i18n.set("en");
   i18n.apply();
 
-  assert.equal(text.textContent, "Paused");
+  assert.equal(text.textContent, "Selection off");
   assert.equal(placeholder.placeholder, "Text or translation");
   assert.equal(title.title, "Pin the card, so it stays open");
   assert.equal(label.getAttribute("aria-label"), "Dismiss");
@@ -313,10 +313,10 @@ test("apply follows a language change on a second pass", () => {
   const text = attach({ i18n: "status.paused" });
   i18n.set("en");
   i18n.apply();
-  assert.equal(text.textContent, "Paused");
+  assert.equal(text.textContent, "Selection off");
   i18n.set("zh");
   i18n.apply();
-  assert.equal(text.textContent, "已暂停");
+  assert.equal(text.textContent, "划词已暂停");
   i18n.set("en");
 });
 
@@ -347,6 +347,6 @@ test("apply only walks the subtree it is given", () => {
   i18n.set("en");
   i18n.apply(root);
 
-  assert.equal(inside.textContent, "Paused");
+  assert.equal(inside.textContent, "Selection off");
   assert.equal(outside.innerHTML, "untouched");
 });

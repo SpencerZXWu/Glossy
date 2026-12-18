@@ -76,13 +76,14 @@
     sentencePairs: true,
     historyLimit: 50,
     compactPopup: false,
+    disabledMotion: [],
     speechRate: 0,
     fallbackEnabled: true,
     fallbackOrder: ["google", "cloud-youdao"],
     hotkey: "Ctrl+Alt+C",
     hotkeySettings: "Ctrl+Alt+G",
     hotkeyOcr: "Ctrl+Alt+Q",
-    confirmKey: "Ctrl+Enter",
+    confirmKey: "Enter",
     ocrPacks: ["ch", "ja"],
     developerMode: false,
     subtitleSourceLang: "ja",
@@ -119,7 +120,11 @@
   const SERVICE_ENGINES = {
     "cloud-baidu": "baidu",
     "cloud-youdao": "youdao",
+    "cloud-tencent": "tencent",
+    "cloud-llm": "llm",
     google: "google",
+    "api-baidu": "api-baidu",
+    "api-openai": "api-openai",
     offline: "offline",
   };
 
@@ -323,6 +328,9 @@
       case "log_clear":
         previewLog = { ...previewLog, size: 0 };
         return null;
+      case "open_project":
+        window.open(input.sponsor ? "https://afdian.com/a/Glossy" : "https://github.com/SpencerZXWu/Glossy", "_blank", "noopener,noreferrer");
+        return null;
       case "open_releases_page":
         return null;
       case "notice_close":
@@ -358,8 +366,8 @@
         // Updates section at all.
         return false;
       case "app_version":
-        // The preview is a page, not a build: there is no version behind it.
-        return "preview";
+        // Preview the same element artwork as the desktop build.
+        return "3.0.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
@@ -465,11 +473,6 @@
             { slot: "ocr", spec: String(settings.hotkeyOcr || ""), error: null },
           ],
         };
-      case "cloud_status":
-        // The preview has no server behind it, so it reports a plausible day.
-        // One instance's own counters, which is what a deployment without a
-        // shared store has: the line says so, the way the real one would.
-        return { used: 1234, limit: 10000, remaining: 8766, shared: false };
       case "running_apps":
         return [
           { name: "explorer.exe", title: "File Explorer" },
@@ -577,59 +580,9 @@
         };
         return previewOffline;
       }
-      case "developer_unlock":
-        // The preview has no key of its own — the real one is checked in the
-        // process and never reaches the window — so an empty field is the one
-        // answer it refuses and anything else turns the mode on.
-        if (String(input.key || "").trim() === "") throw "dev.key";
-        settings = { ...settings, developerMode: true };
-        previewEmit("glossy://settings", { ...settings });
-        return { ...settings };
-      case "developer_lock":
-        settings = { ...settings, developerMode: false };
-        previewEmit("glossy://settings", { ...settings });
-        return { ...settings };
-      case "dev_stats":
-        // There is no deployment behind a browser tab, so the preview answers
-        // with one day of a small one. An empty field is the one thing it
-        // refuses, and the word "wrong" stands in for a token that does not
-        // match; anything else shows the report.
-        if (String(input.token || "").trim() === "") throw "dev.noToken";
-        if (String(input.token).trim() === "wrong") throw "dev.refused";
-        return {
-          ok: true,
-          service: "glossy-cloud",
-          day: "2026-10-11",
-          month: "2026-10",
-          generatedAt: "2026-10-11T09:41:00.000Z",
-          limits: {
-            charsPerClient: 10000,
-            charsPerIp: 15000,
-            charsTotal: 15000,
-            maxCharsPerRequest: 2000,
-            requestsPerMinute: 30,
-            ocrPerClientMonth: 0,
-          },
-          today: {
-            chars: 11742,
-            requests: 96,
-            installations: 6,
-            addresses: 4,
-            remaining: 3258,
-            busiestInstallations: [
-              { id: "9f21c0b4a7e5d318", chars: 5120, requests: 38 },
-              { id: "4c8ba1f2d90e67ab", chars: 3084, requests: 22 },
-              { id: "d17e5a9304cc8b26", chars: 1902, requests: 14 },
-              { id: "", rolled: 3, chars: 1636, requests: 22 },
-            ],
-            busiestAddresses: [
-              { id: "b73f10ac", chars: 7020, requests: 52 },
-              { id: "21de9940", chars: 4722, requests: 44 },
-            ],
-            rate: { trackedMinutes: 2, requests: 7 },
-          },
-          readings: { total: 0, installations: 0, perInstallation: 0, busiestInstallations: [] },
-        };
+      case "dev_remaining": return 5;
+      case "dev_session": throw "dev.closed";
+      case "dev_stats": throw "dev.locked";
       case "subtitle_start":
         // The two rectangles are drawn behind a browser tab, so the preview
         // reports the reading as running rather than asking for them.
@@ -762,7 +715,23 @@
     });
   }
 
-  window.Glossy = { live, invoke, listen, readSettings, stripTags };
+  let cloudChoices = [];
+  async function refreshCloudChoices() {
+    try {
+      const list = live ? await invoke("cloud_choices") : ["tencent", "llm"];
+      if (Array.isArray(list)) cloudChoices = list;
+    } catch { /* Leave the last successful list intact while offline. */ }
+  }
+  function availableServices(settings) {
+    const ready = {
+      "cloud-tencent": cloudChoices.includes("tencent") || settings.service === "cloud-tencent",
+      "cloud-llm": cloudChoices.includes("llm") || settings.service === "cloud-llm",
+      "api-baidu": settings.apiBaidu?.appId?.trim() && settings.apiBaidu.apiKey?.trim(),
+      "api-openai": settings.apiOpenai?.model?.trim() && settings.apiOpenai.apiKey?.trim(),
+    };
+    return Object.keys(SERVICE_ENGINES).filter(id => !(id in ready) || ready[id]);
+  }
+  window.Glossy = { live, invoke, listen, readSettings, stripTags, refreshCloudChoices, availableServices, SERVICE_ENGINES };
   window.Glossy.preview = !live;
   previewSubtitleLine();
   previewSubtitleBoxes();

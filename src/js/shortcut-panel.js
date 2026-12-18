@@ -100,7 +100,7 @@
         setHotkeyHint(row, "bad", Glossy.i18n.t("hotkey.unsupported", read.key || "?"));
         return;
       }
-      if (read.problem === "nomod") {
+      if (read.problem === "nomod" && !(row.local && read.spec === "Enter")) {
         setHotkeyHint(row, "bad", Glossy.i18n.t("hotkey.hold"));
         return;
       }

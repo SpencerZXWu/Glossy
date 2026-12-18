@@ -55,7 +55,7 @@ pub async fn translate(
     let key = api_key.trim();
     if app_id.is_empty() || key.is_empty() {
         return Err(Failure::plain(
-            "Baidu needs both an APP ID and a key. Add them on the General page, or choose \
+            "Baidu needs both an APP ID and a key. Add them in Translation settings, or choose \
              another channel."
                 .to_string(),
         ));
@@ -168,9 +168,9 @@ fn error_message(code: &str, body: &str) -> String {
     let message = match code {
         "52001" => "Baidu timed out on that request. Try again in a moment.",
         "52002" => "Baidu had an internal error. Try again in a moment.",
-        "52003" => "Baidu rejected the APP ID. Check it on the General page.",
+        "52003" => "Baidu rejected the APP ID. Check it in Translation settings.",
         "54000" => "Baidu rejected the request because a field was missing.",
-        "54001" => "Baidu rejected the signature. Check the key on the General page.",
+        "54001" => "Baidu rejected the signature. Check the key in Translation settings.",
         "54003" => "Baidu is limiting how often this account may translate. Wait a moment.",
         "54004" => {
             "The Baidu account has no quota left. Check the free monthly quota in the Baidu console."

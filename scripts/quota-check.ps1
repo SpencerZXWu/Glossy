@@ -11,7 +11,7 @@
 # 它只读 /v1/health 和 /v1/quota，不花字符额度（读额度不记账），也不动任何计数。
 param(
   # 部署的地址；默认就是这个 App 平时翻译用的那个
-  [string]$Endpoint = "https://1492303375-crw0pdztr.ap-guangzhou.tencentscf.com",
+  [string]$Endpoint = "https://1492303375-cwrw0pdztr.ap-guangzhou.tencentscf.com",
   # 用来问的安装 id；默认是一个明显不属于任何真机的 id
   [string]$Client = "quota-check-0000000000000000",
   # 问几次
@@ -50,7 +50,10 @@ for ($round = 1; $round -le $Rounds; $round += 1) {
   $problem = ""
   for ($attempt = 1; $attempt -le 3; $attempt += 1) {
     try {
-      $answer = Invoke-RestMethod -Uri "$Endpoint/v1/quota?client=$Client" -Method Get -TimeoutSec 15
+      $answer = Invoke-RestMethod -Uri "$Endpoint/v1/quota?client=$Client" -Method Get -DisableKeepAlive -TimeoutSec 15
+      if ($answer.ok -ne $true -or $null -eq $answer.usage.client -or $null -eq $answer.remaining) {
+        throw "额度响应缺少必要字段"
+      }
       $problem = ""
       break
     } catch {
@@ -71,10 +74,12 @@ for ($round = 1; $round -le $Rounds; $round += 1) {
     continue
   }
   $usage = $answer.usage
-  $shape = "client=$($usage.client) ip=$($usage.ip) total=$($usage.total) remaining=$($answer.remaining) ocrMonth=$($usage.ocrMonth)"
+  # 其他用户的请求也会改变 IP 和全站计数，不能据此断言部署不一致。
+  $shape = "day=$($answer.day) client=$($usage.client) limit=$($answer.limits.charsPerClient) shared=$($answer.shared)"
+  if ($answer.shared -ne $true) { $shared = "false（未确认共享）" }
   if (-not $shapes.ContainsKey($shape)) { $shapes[$shape] = 0 }
   $shapes[$shape] += 1
-  Write-Host ("{0,3}. {1}" -f $round, $shape)
+  Write-Host ("{0,3}. {1} remaining={2}" -f $round, $shape, $answer.remaining)
   if ($round -lt $Rounds) { Start-Sleep -Milliseconds $PauseMs }
 }
 
@@ -86,13 +91,13 @@ if ($answered -eq 0) {
   exit 2
 }
 if ($shapes.Count -eq 1) {
-  Write-Host "$answered 次答复完全一致。" -ForegroundColor Green
+  Write-Host "$answered 次查询的安装用量一致。"
   if ($failed -gt 0) {
     Write-Host "但有 $failed 个回合连不上，所以这次只算半个结论，不能就此认定计数是共享的。" -ForegroundColor Yellow
   }
   if ($shared -like "false*" -or $shared -like "不知道*") {
-    Write-Host "这套部署自己说它是按实例计数的，所以上面那次「一致」只是这几次恰好落到同一台实例。" -ForegroundColor Yellow
-    Write-Host "要让它真的准，就得接共享存储（见 server/README.md 的「共享计数」一节）。" -ForegroundColor Yellow
+    Write-Host "未确认共享计数。即使用量一致也不能证明额度能跨实例保留。见 server/OPERATIONS.md。" -ForegroundColor Yellow
+    exit 1
   }
   if ($failed -gt 0) { exit 1 }
   exit 0
@@ -103,6 +108,5 @@ foreach ($shape in $shapes.Keys) {
   Write-Host ("  {0,3} 次  {1}" -f $shapes[$shape], $shape)
 }
 Write-Host ""
-Write-Host "不同形状说明这些数字不是一份：每台实例各记各的，谁接到请求就用谁那份。" -ForegroundColor Yellow
-Write-Host "解法是让所有实例共用一份计数——server/README.md 的「共享计数」一节。" -ForegroundColor Yellow
+Write-Host "请排除跨日、并发翻译或退款后，检查共享计数配置。见 server/OPERATIONS.md。" -ForegroundColor Yellow
 exit 1

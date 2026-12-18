@@ -169,7 +169,7 @@ impl Reader {
             for index in 0..batch.len() {
                 let sample = &logits[index * steps * classes..(index + 1) * steps * classes];
                 lines.push(
-                    decode(sample, steps, &self.labels)
+                    decode(sample, steps, &self.labels, Some((&cut[index], width)))
                         .filter(|(text, score)| *score >= READ_SCORE && !text.is_empty())
                         .map(|(text, score)| Line { text, score }),
                 );
@@ -443,20 +443,96 @@ fn reading_input(images: &[Image]) -> (usize, Vec<f32>) {
     (width, data)
 }
 
+/// Find runs of background between glyphs on a rectified line. Measure the
+/// gap against the ink height, not the surrounding detector padding. Vertical
+/// contrast works with both dark and light text and ignores solid margins.
+fn word_gaps(image: &Image) -> Vec<f32> {
+    let (w, h) = (image.width, image.height);
+    if h < 6 || w < h {
+        return Vec::new();
+    }
+    let mut ink = vec![false; w];
+    let (mut top, mut bottom) = (h, 0);
+    for (x, column) in ink.iter_mut().enumerate() {
+        let pixel = |y: usize| {
+            let i = (y * w + x) * 3;
+            let p = &image.data[i..i + 3];
+            (u16::from(p[0]) + 2 * u16::from(p[1]) + u16::from(p[2])) / 4
+        };
+        let bg = pixel(0);
+        for y in 1..h {
+            if bg.abs_diff(pixel(y)) >= 76 {
+                *column = true;
+                top = top.min(y);
+                bottom = bottom.max(y);
+            }
+        }
+    }
+    if bottom <= top + 3 {
+        return Vec::new();
+    }
+    // Keep narrow side bearings (notably on monospaced fonts) inside words.
+    let min_gap = ((bottom - top + 1) * 22).div_ceil(100).max(3);
+    let mut gaps = Vec::new();
+    let mut start = 0;
+    for (x, foreground) in ink.into_iter().enumerate() {
+        if foreground {
+            if start > 0 && x - start >= min_gap {
+                gaps.push((start + x) as f32 / 2.0);
+            }
+            start = x + 1;
+        }
+    }
+    gaps
+}
+
+/// A CTC blank is not a space. Match visible gaps to boundaries between
+/// recognized characters, without modifying the recognized glyphs or scores.
+fn restore_spaces(text: &str, centers: &[f32], gaps: &[f32]) -> String {
+    if gaps.is_empty() || centers.len() != text.chars().count() {
+        return text.to_owned();
+    }
+    let mut result = String::with_capacity(text.len() + gaps.len());
+    let mut previous = ' ';
+    let mut gaps = gaps.iter().peekable();
+    for (i, c) in text.chars().enumerate() {
+        if i > 0 {
+            let left = centers[i - 1];
+            let right = centers[i];
+            while gaps.next_if(|&&gap| gap <= left).is_some() {}
+            if gaps.peek().is_some_and(|&&gap| gap < right)
+                && previous.is_ascii_alphanumeric()
+                && (previous.is_ascii_alphabetic() || c.is_ascii_alphabetic())
+                && c.is_ascii_alphanumeric()
+            {
+                result.push(' ');
+            }
+        }
+        result.push(c);
+        previous = c;
+    }
+    result
+}
+
 /// Turns the recogniser's per-character guesses into the text of one line.
 ///
 /// The recogniser repeats each character across the steps it is written in, and
 /// uses a blank at index zero to separate characters that would otherwise run
 /// together, so a character is kept when it differs from the step before it and
 /// is not a blank. The score is the average certainty of the characters kept.
-fn decode(probabilities: &[f32], steps: usize, labels: &[String]) -> Option<(String, f32)> {
+fn decode(
+    probabilities: &[f32],
+    steps: usize,
+    labels: &[String],
+    layout: Option<(&Image, usize)>,
+) -> Option<(String, f32)> {
     let classes = labels.len();
     if probabilities.len() != steps * classes {
         return None;
     }
     let mut text = String::new();
     let mut total = 0f32;
-    let mut kept = 0usize;
+    let mut centers = Vec::new();
     let mut previous = usize::MAX;
     for step in 0..steps {
         let row = &probabilities[step * classes..(step + 1) * classes];
@@ -471,15 +547,24 @@ fn decode(probabilities: &[f32], steps: usize, labels: &[String]) -> Option<(Str
                     }
                 });
         if index != 0 && index != previous {
+            centers.push(step as f32 + 0.5);
             text.push_str(&labels[index]);
             total += value;
-            kept += 1;
         }
         previous = index;
     }
+    let kept = centers.len();
     if kept == 0 {
         None
     } else {
+        if let Some((image, width)) =
+            layout.filter(|_| text.bytes().any(|b| b.is_ascii_alphabetic()))
+        {
+            let scale = width as f32 / steps as f32 * image.height as f32 / READ_HEIGHT as f32;
+            centers.iter_mut().for_each(|x| *x *= scale);
+            let gaps = word_gaps(image);
+            text = restore_spaces(&text, &centers, &gaps);
+        }
         Some((text.trim().to_string(), total / kept as f32))
     }
 }
@@ -530,6 +615,53 @@ mod tests {
         }
     }
 
+    #[test]
+    fn visible_word_gaps_work_on_light_and_dark_backgrounds() {
+        for bg in [0u8, 255] {
+            let mut line = Image {
+                width: 32,
+                height: 14,
+                data: vec![bg; 32 * 14 * 3],
+            };
+            for y in 2..12 {
+                for x in [2, 3, 4, 6, 7, 8, 14, 15, 16, 18, 19, 20] {
+                    line.data[(y * 32 + x) * 3..(y * 32 + x + 1) * 3].fill(255 - bg);
+                }
+            }
+            let gaps = word_gaps(&line);
+            assert_eq!(gaps, [11.5]);
+            assert_eq!(restore_spaces("goon", &[3., 7., 15., 19.], &gaps), "go on");
+            assert_eq!(
+                restore_spaces("go on", &[3., 7., 11., 15., 19.], &gaps),
+                "go on"
+            );
+            assert_eq!(
+                restore_spaces("汉字测试", &[3., 7., 15., 19.], &gaps),
+                "汉字测试"
+            );
+            assert_eq!(restore_spaces("a.co", &[3., 7., 15., 19.], &gaps), "a.co");
+            assert_eq!(restore_spaces("2026", &[3., 7., 15., 19.], &gaps), "2026");
+        }
+    }
+
+    #[test]
+    fn blank_steps_alone_never_split_a_word() {
+        let labels = labels();
+        let mut scores = vec![0.; 5 * labels.len()];
+        for (t, id) in [3, 0, 0, 0, 4].into_iter().enumerate() {
+            scores[t * labels.len() + id] = 1.;
+        }
+        let line = Image {
+            width: 40,
+            height: 12,
+            data: vec![255; 40 * 12 * 3],
+        };
+        assert_eq!(
+            decode(&scores, 5, &labels, Some((&line, 160))).unwrap().0,
+            "Ab"
+        );
+    }
+
     /// A dictionary that stands in for the real one, so the tests do not need
     /// the models to be downloaded.
     fn labels() -> Vec<String> {
@@ -567,7 +699,7 @@ mod tests {
     #[test]
     fn a_text_is_read_back_the_way_it_was_written() {
         let (probabilities, steps) = guesses("A你好", 0.9);
-        let (text, score) = decode(&probabilities, steps, &labels()).unwrap();
+        let (text, score) = decode(&probabilities, steps, &labels(), None).unwrap();
         assert_eq!(text, "A你好");
         assert!(score > 0.8 && score < 1.0, "{score}");
     }
@@ -583,7 +715,7 @@ mod tests {
             row[3] = 0.9;
         }
         let probabilities: Vec<f32> = rows.into_iter().flatten().collect();
-        let (text, score) = decode(&probabilities, 3, &labels).unwrap();
+        let (text, score) = decode(&probabilities, 3, &labels, None).unwrap();
         assert_eq!(text, "A");
         assert!((score - 0.9).abs() < 0.001);
     }
@@ -598,7 +730,7 @@ mod tests {
         rows[2][0] = 0.9; // a gap
         rows[3][3] = 0.9; // A again
         let probabilities: Vec<f32> = rows.into_iter().flatten().collect();
-        let (text, _) = decode(&probabilities, 4, &labels).unwrap();
+        let (text, _) = decode(&probabilities, 4, &labels, None).unwrap();
         assert_eq!(text, "AA");
     }
 
@@ -644,7 +776,7 @@ mod tests {
             row[0] = 1.0;
         }
         let probabilities: Vec<f32> = rows.into_iter().flatten().collect();
-        assert!(decode(&probabilities, 4, &labels).is_none());
+        assert!(decode(&probabilities, 4, &labels, None).is_none());
     }
 
     #[test]

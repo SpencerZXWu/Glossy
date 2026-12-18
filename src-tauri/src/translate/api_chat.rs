@@ -45,6 +45,28 @@ fn prompt(text: &str, source: &str, target: &str, kind: Kind) -> String {
     prompt
 }
 
+fn request_body(
+    api: &ChatApi,
+    text: &str,
+    source: &str,
+    target: &str,
+    kind: Kind,
+) -> Result<serde_json::Value, String> {
+    let mut payload = api.request_parameters()?;
+    payload.insert("model".into(), api.model.trim().into());
+    payload.insert(
+        "messages".into(),
+        serde_json::json!([
+            {
+                "role": "system",
+                "content": "You are a translation engine that only ever replies with JSON."
+            },
+            { "role": "user", "content": prompt(text, source, target, kind) }
+        ]),
+    );
+    Ok(payload.into())
+}
+
 pub async fn translate(
     client: &reqwest::Client,
     api: &ChatApi,
@@ -57,7 +79,7 @@ pub async fn translate(
     let model = api.model.trim();
     if key.is_empty() || model.is_empty() {
         return Err(Failure::plain(
-            "This channel needs an API key and a model name. Add them on the General page, or \
+            "This channel needs an API key and a model name. Add them in Translation settings, or \
              choose another channel."
                 .to_string(),
         ));
@@ -66,22 +88,12 @@ pub async fn translate(
     if !endpoint.starts_with("http://") && !endpoint.starts_with("https://") {
         return Err(Failure::plain(
             "The API address has to start with `https://` (or `http://` for a server on this \
-             machine). Set it on the General page."
+             machine). Set it in Translation settings."
                 .to_string(),
         ));
     }
 
-    let payload = serde_json::json!({
-        "model": model,
-        "temperature": 0.2,
-        "messages": [
-            {
-                "role": "system",
-                "content": "You are a translation engine that only ever replies with JSON."
-            },
-            { "role": "user", "content": prompt(text, source, target, kind) }
-        ]
-    });
+    let payload = request_body(api, text, source, target, kind).map_err(Failure::plain)?;
 
     let response = client
         .post(api.completion_url())
@@ -105,10 +117,9 @@ pub async fn translate(
     if !status.is_success() {
         let detail = error_detail(&body);
         return Err(Failure::plain(match status.as_u16() {
-            401 | 403 => format!("The API rejected the key. Check it on the General page.{detail}"),
+            401 | 403 => format!("The API rejected the key. Check it in Translation settings.{detail}"),
             404 => format!(
-                "The API has no completion endpoint at {}. Check the address on the General \
-                 page.{detail}",
+                "The API has no completion endpoint at {}. Check the address in Translation settings.{detail}",
                 api.completion_url()
             ),
             429 => format!("The API is rate limiting requests or the quota is used up.{detail}"),
@@ -251,6 +262,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn custom_parameters_merge_without_replacing_the_translation() {
+        let mut api: ChatApi = serde_json::from_str(r#"{"model":"test"}"#).unwrap();
+        let body = |api: &ChatApi| request_body(api, "example", "auto", "zh-CN", Kind::Word);
+        assert_eq!(body(&api).unwrap()["temperature"], 0.2);
+        api.extra_params =
+            r#"{"temperature":0,"max_tokens":512,"thinking":{"type":"disabled"},"stop":["end"]}"#
+                .into();
+        let request = body(&api).unwrap();
+        assert_eq!(request["temperature"], 0);
+        assert_eq!(request["max_tokens"], 512);
+        assert_eq!(request["thinking"]["type"], "disabled");
+        assert_eq!(request["stop"][0], "end");
+        assert_eq!(request["model"], "test");
+        assert!(request["messages"][1]["content"]
+            .as_str()
+            .unwrap()
+            .contains("example"));
+        api.extra_params = r#"{"temperature":null}"#.into();
+        assert!(body(&api).unwrap().get("temperature").is_none());
+        for raw in [
+            "{",
+            "[]",
+            "null",
+            r#"{"model":"other"}"#,
+            r#"{"messages":[]}"#,
+            r#"{"stream":true}"#,
+            r#"{"temperature":"hot"}"#,
+        ] {
+            api.extra_params = raw.into();
+            assert!(body(&api).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
     fn parses_a_word_answer() {
         let content = r#"```json
         {
@@ -334,6 +379,7 @@ mod tests {
             endpoint: "https://api.deepseek.com/v1/".to_string(),
             api_key: "sk-x".to_string(),
             model: "deepseek-chat".to_string(),
+            ..ChatApi::default()
         };
 
         assert_eq!(

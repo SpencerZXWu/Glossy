@@ -170,12 +170,20 @@
   }
 
   /** The bottom row of the card, added only when it has something to hold. */
-  function foot(target, provider, options) {
+  function foot(target, provider, options, replacement) {
     const opts = options || {};
     const row = node("div", "foot");
     engineName(row, provider, opts);
-    // The row names the engine that answered; the mark of the app that asked it
-    // closes the line. Without an engine to name there is no row at all.
+    if (opts.overwrite === true && replacement) {
+      const write = node("button", "tool replace-action");
+      write.type = "button";
+      write.setAttribute("data-overwrite", "render.overwrite");
+      write.innerHTML = `${REPLACE_GLYPH}${DONE_GLYPH}`;
+      name(write, write.getAttribute("data-overwrite"));
+      write.addEventListener("click", () => overwrite(replacement, write));
+      row.appendChild(write);
+      overwriteButton = write;
+    }
     if (!row.childNodes.length) return row;
     const steps = historyNav(opts);
     if (steps) row.appendChild(steps);
@@ -219,7 +227,14 @@
 
   /** The translucent Glossy mark at the right of the row that names the engine. */
   function brand() {
-    const mark = node("span", "brand");
+    const mark = node("button", "brand");
+    mark.type = "button";
+    mark.setAttribute("title", Glossy.i18n.t("brand.github"));
+    mark.addEventListener("click", () => {
+      Glossy.invoke("open_project", { sponsor: false }).catch(() => {
+        mark.setAttribute("title", Glossy.i18n.t("brand.failed"));
+      });
+    });
     const logo = node("img", "brand-logo");
     logo.src = "images/logo.png";
     logo.alt = "";
@@ -266,7 +281,7 @@
         opts.onRetranslate(edited);
       };
 
-      // Which combination confirms is the reader's choice (**General → the text
+      // Which combination confirms is the reader's choice (**Shortcuts → the text
       // you typed**), and it is offered to the settings window and to this card
       // the same way. It is not a global accelerator: nothing is registered with
       // Windows, and only the boxes this key acts in ever see it.
@@ -274,8 +289,6 @@
 
       block.addEventListener("keydown", (event) => {
         if (Glossy.keycombo.holds(event, confirm)) {
-          // The key alone still breaks a line: only the recorded combination
-          // translates.
           event.preventDefault();
           commit();
           block.blur();
@@ -323,12 +336,8 @@
     clear(target);
     const opts = options || {};
     const wrap = node("div", "error");
-    const detail = String(message || "").trim();
+    const detail = Glossy.errorMessage(String(message || "").trim());
     wrap.appendChild(node("div", "message", Glossy.i18n.t("render.failed")));
-    // The failure text from the backend is written in English and names things
-    // like sockets; the reader gets their own language as the headline with the
-    // original underneath, where it is useful for a bug report and harmless
-    // otherwise.
     if (detail && detail !== Glossy.i18n.t("render.failed")) {
       wrap.appendChild(node("div", "note", detail));
     }
@@ -342,17 +351,7 @@
     foot(target, opts.provider, opts);
   }
 
-  /**
-   * Draws a screenshot that has been read but not translated.
-   *
-   * The reading happened on this machine and cost nothing; translating what it
-   * read is what spends the day's characters. A screenshot therefore stops here:
-   * the card holds what was read, the copy button puts it on the clipboard, and
-   * the one button that spends anything is the one the reader presses. Nothing
-   * else on this card reaches a provider — the engine is named but not chosen
-   * from here, and the language bar is not drawn at all, so no click can turn
-   * into a translation the reader did not ask for.
-   */
+  // OCR corrections stay local until the reader explicitly confirms.
   function recognized(target, value, options) {
     clear(target);
     const opts = options || {};
@@ -360,23 +359,34 @@
     const sourceText = String(data.sourceText || "").trim();
     if (!sourceText) return;
 
-    const hint = node("div", "read-hint", Glossy.i18n.t("render.readFromScreen"));
+    const hint = node("div", "read-hint", Glossy.i18n.t("render.readFromScreen", Glossy.keycombo.spec(opts.confirmKey)));
     hint.setAttribute("aria-live", "polite");
     target.appendChild(hint);
 
-    // The block the grey original is drawn in, without the editing hooks: the
-    // text is here to be read and copied, and the button below is what acts on
-    // it. Making it editable would mean a blur that translates — which is the
-    // thing this card exists to prevent, so the options that would turn it into
-    // a field are deliberately not passed on.
-    originalBlock(target, sourceText, {});
-    sideTools(target, { key: "Original", text: sourceText, language: "" }, { onCopied: opts.onCopied, speak: false });
+    const block = originalBlock(target, sourceText, {});
+    block.setAttribute("contenteditable", "plaintext-only");
+    block.setAttribute("role", "textbox");
+    block.setAttribute("aria-multiline", "true");
+    block.setAttribute("aria-label", hint.textContent);
+    block.setAttribute("spellcheck", "false");
+    const read = () => String(block.innerText ?? block.textContent ?? "").trim();
+    const side = { key: "Original", get text() { return read(); }, language: "" };
+    sideTools(target, side, { onCopied: opts.onCopied, speak: false });
 
     const translate = node("button", "primary-button", Glossy.i18n.t("render.translate"));
     translate.type = "button";
-    translate.addEventListener("click", () => {
-      if (typeof opts.onTranslate === "function") opts.onTranslate(sourceText);
+    const submit = () => {
+      const edited = read();
+      if (edited && typeof opts.onTranslate === "function") opts.onTranslate(edited);
+    };
+    const confirm = Glossy.keycombo.spec(opts.confirmKey);
+    block.addEventListener("keydown", (event) => {
+      if (!Glossy.keycombo.holds(event, confirm)) return;
+      event.preventDefault();
+      submit();
     });
+    block.addEventListener("input", () => { translate.disabled = !read(); });
+    translate.addEventListener("click", submit);
     target.appendChild(translate);
 
     // The engine that will answer is named without being choosable: switching
@@ -477,7 +487,7 @@
 
     // The bottom line of the card: the name of the engine that answered, with
     // the Glossy mark at the far right.
-    foot(target, data.provider, opts);
+    foot(target, data.provider, opts, translation);
 
     // The line under the engine names the one that did *not* answer, which is
     // the service the settings asked for: the engine in the footer is the one
@@ -692,20 +702,6 @@
       name(say, say.getAttribute("data-say"));
       say.addEventListener("click", () => toggleReading(say, side));
       row.appendChild(say);
-    }
-
-    // Only the translation has an original to take the place of, and it only
-    // has one when the card is the answer to a selection: a card that is only
-    // being looked at has nothing behind it to write into.
-    if (opts.overwrite === true && side.key === "Translation") {
-      const write = node("button", "tool");
-      write.type = "button";
-      write.setAttribute("data-overwrite", "render.overwrite");
-      write.innerHTML = `${REPLACE_GLYPH}${DONE_GLYPH}`;
-      name(write, write.getAttribute("data-overwrite"));
-      write.addEventListener("click", () => overwrite(side.text, write));
-      row.appendChild(write);
-      overwriteButton = write;
     }
 
     target.appendChild(row);
@@ -943,9 +939,26 @@
   Glossy.languagesFor = languagesFor;
   Glossy.servesLanguage = servesLanguage;
   Glossy.errorMessage = function (error) {
-    if (typeof error === "string") return error;
-    if (error && typeof error.message === "string") return error.message;
-    return Glossy.i18n.t("render.failed");
+    const message = typeof error === "string" ? error : error && error.message;
+    if (typeof message !== "string") return Glossy.i18n.t("render.failed");
+    if (message === "Nothing was selected.") return Glossy.i18n.t("render.noSelection");
+    if (message.startsWith("No text was found")) return Glossy.i18n.t("render.noText");
+    if (message.startsWith("The offline translation pack is not downloaded")) return Glossy.i18n.t("render.offlineMissing");
+    if (message.startsWith("The offline pack translates")) return Glossy.i18n.t("render.offlineLanguages");
+    if (message.includes("in Translation settings")) return Glossy.i18n.t("render.apiCheck");
+    if (message.includes("unexpected EOF during handshake")) {
+      return Glossy.i18n.t("render.connectionInterrupted");
+    }
+    if (/longer than the cloud translator|selection is too long/i.test(message)) return Glossy.i18n.t("render.tooLong");
+    if (/does not support that language pair/i.test(message)) return Glossy.i18n.t("render.pair");
+    if (/quota|Public translation is unavailable|cloud translator|HTTP (429|503)|rate limit/i.test(message)) {
+      return Glossy.i18n.t("render.busy");
+    }
+    if (/translation server|error sending request|timed out|provider is unreachable|failed to fetch/i.test(message)) {
+      return Glossy.i18n.t("render.network");
+    }
+    if (/^The API returned HTTP|wrangler secret|^Could not read the answer from the API/i.test(message)) return Glossy.i18n.t("render.unavailable");
+    return message;
   };
   Glossy.render = { loading, error, recognized, result, clear, stopSpeaking, overwrite };
 })(window.Glossy);

@@ -5,6 +5,14 @@
 (function (Glossy) {
   const $ = (id) => document.getElementById(id);
 
+  const motion = Glossy.createMotion(false);
+  const effects = Array.from(document.querySelectorAll("[data-motion]"));
+  const disabledMotion = () => effects.filter(box => !box.checked).map(box => box.dataset.motion);
+  effects.forEach(box => box.addEventListener("change", () => {
+    motion.apply(disabledMotion());
+    scheduleSave();
+  }));
+
   const els = {
     enabled: $("enabled"),
     options: $("options"),
@@ -51,12 +59,7 @@
     subtitleStop: $("subtitleStop"),
     subtitleAdjust: $("subtitleAdjust"),
     subtitleState: $("subtitleState"),
-    devKey: $("devKey"),
-    devUnlock: $("devUnlock"),
-    devAsk: $("devAsk"),
-    devOn: $("devOn"),
-    devLock: $("devLock"),
-    devState: $("devState"),
+    devToggle: $("devToggle"),
     dataToken: $("dataToken"),
     dataRead: $("dataRead"),
     dataCopy: $("dataCopy"),
@@ -69,7 +72,6 @@
     dataInstallations: $("dataInstallations"),
     dataAddresses: $("dataAddresses"),
     dataReadings: $("dataReadings"),
-    dataLimits: $("dataLimits"),
     ignoredList: $("ignoredList"),
     ignoredRunning: $("ignoredRunning"),
     ignoredInput: $("ignoredInput"),
@@ -100,10 +102,7 @@
     apiChatEndpoint: $("apiChatEndpoint"),
     apiChatKey: $("apiChatKey"),
     apiChatModel: $("apiChatModel"),
-    cloudBlock: $("cloudBlock"),
-    cloudQuota: $("cloudQuota"),
-    cloudQuotaRefresh: $("cloudQuotaRefresh"),
-    cloudQuotaDemo: $("cloudQuotaDemo"),
+    apiChatParams: $("apiChatParams"),
     confirm: $("confirm"),
     confirmTitle: $("confirmTitle"),
     confirmBody: $("confirmBody"),
@@ -131,6 +130,9 @@
     demoUnits: $("demoUnits"),
     demoCard: $("demoCard"),
     demoHeadword: $("demoHeadword"),
+    demoStar: $("demoStar"),
+    demoShot: $("demoShot"),
+    demoOpen: $("demoOpen"),
     demoLangbar: $("demoLangbar"),
     demoFrom: $("demoFrom"),
     demoTo: $("demoTo"),
@@ -272,9 +274,6 @@
   /** What the shared half of the engine is called in the progress it reports. */
   const CORE_TARGET = "core";
 
-  /** The dropdown entries that go through one particular online engine. */
-  const CLOUD_VENDORS = { "cloud-baidu": "baidu", "cloud-youdao": "youdao" };
-
   const POPUP_SIZES = [300, 356, 400, 460, 520];
   const FONT_SCALES = [90, 100, 115, 130, 150];
   const AUTO_CLOSE = [0, 3, 5, 10, 20, 30];
@@ -300,7 +299,6 @@
   let pickedService = false;
   let pickedTarget = false;
   let toastTimer = 0;
-  let selection = "";
   /** Programs that never trigger a translation, as shown by the chip list. */
   let ignored = [];
   /** Source languages that still trigger a translation; empty means all. */
@@ -396,7 +394,6 @@
   let demoDetected = "";
   let demoTicket = 0;
   /** Sample text the card box is filled with until the user types something. */
-  let sampleText = "";
   /** The words and sentences the user kept, newest first. */
   let vocabulary = [];
   /** Kept entries whose translation the self-test has already given away. */
@@ -597,7 +594,7 @@
       Boolean(chosen) && ACCENTS.every((id) => tokenColour(`--g-accent-${id}`) !== chosen);
     if (custom) {
       if (isCustom) custom.value = chosen;
-      custom.dataset.selected = String(isCustom);
+      $("accentCustomLabel").dataset.selected = String(isCustom);
     }
 
     if (els.accentHint) {
@@ -687,6 +684,14 @@
     // The switch is the state the dot is showing, so it is redrawn at once
     // rather than on the next poll of the capture status.
     refreshStatus();
+  }
+
+  let savedTimer;
+  function showSaved() {
+    const indicator = $("savedState");
+    indicator.textContent = Glossy.i18n.t("toast.saved");
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { indicator.textContent = ""; }, 1500);
   }
 
   function showToast(message) {
@@ -871,21 +876,9 @@
     return current && codes.indexOf(current) !== -1 ? current : codes[0];
   }
 
-  /** Whether the dropdown entry is served by Glossy's own server. */
-  function isCloudService(service) {
-    return Object.prototype.hasOwnProperty.call(CLOUD_VENDORS, service);
-  }
-
-  /**
-   * Shows the fields that belong to the chosen service.
-   *
-   * The dropdown is one list and the entries are names and nothing else: what a
-   * service needs is shown by the fields under it, and only the engines that go
-   * through Glossy's server have anything to show.
-   */
   function syncService() {
     const service = els.service.value;
-    els.cloudBlock.hidden = !isCloudService(service);
+    $("fallbackPanel").hidden = ["cloud-tencent", "cloud-llm"].includes(service);
     // The service chosen above is always asked first, so it cannot also sit in
     // the list below: a copy of it there would show the same engine twice and
     // leave another one out of the list entirely. Changing the first entry
@@ -904,7 +897,7 @@
    *
    * Both lists are one list — the second is copied from the first — so the only
    * thing left to keep in step is what follows from the choice: the languages
-   * the engine takes, the fallback order, the allowance line, and the card that
+   * the engine takes, the fallback order, and the card that
    * is on screen. The save is awaited because the backend is what the rest of
    * that follows from.
    */
@@ -912,7 +905,6 @@
     pickedService = true;
     els.service.value = service;
     syncService();
-    syncChannelQuota();
     // What the two language lists offer follows the engine, and so does the
     // answer of the card.
     els.targetLang.value = fillLanguages(els.targetLang.value);
@@ -945,6 +937,7 @@
       // the choice: the same path a change of the dropdown takes is what settles
       // the languages, the fallback list and the card.
       if (els.service.value !== chosen) {
+        clearDemo();
         await chooseService(els.service.value);
         return;
       }
@@ -977,8 +970,6 @@
     const wanted = String(stored.service || "");
     return offeredServices().indexOf(wanted) === -1 ? "cloud-baidu" : wanted;
   }
-
-  const { syncChannelQuota, refreshCloudQuota, cloudQuotaVisible } = Glossy.createQuotaPanel(els, isCloudService);
 
   /** Whether the page that shows the text recognition engine is on screen. */
   function ocrEngineVisible() {
@@ -1485,36 +1476,33 @@
   /** The pages that are only in the sidebar while developer mode is on. */
   const DEV_PAGES = ["subtitle", "data"];
 
-  /**
-   * Shows or hides the pages that are still being built.
-   *
-   * The key is checked in the backend and only the stored settings say whether
-   * it was accepted, so this follows them rather than the field. What turns on
-   * and off with the mode is the sidebar's own entries, and a page that is open
-   * when the mode goes away is left behind with it.
-   */
   function applyDeveloperMode() {
     DEV_PAGES.forEach((name) => {
       const item = NAV_ITEMS.find((entry) => entry.dataset.page === name);
       if (item) item.hidden = !developerMode;
     });
-    els.devAsk.hidden = developerMode;
-    els.devOn.hidden = !developerMode;
-    els.devState.textContent = "";
-    els.devState.removeAttribute("data-tone");
+    els.devToggle.textContent = Glossy.i18n.t(developerMode ? "dev.exit" : $("devPrompt").hidden ? "dev.enter" : "dev.cancel");
+    if (developerMode) $("devPrompt").hidden = true;
+    $("devGroup").hidden = !developerMode;
+    $("devTools").hidden = !developerMode;
+    $("devLog").hidden = !developerMode;
     if (!developerMode) {
       const open = DEV_PAGES.map((name) => document.getElementById("page-" + name)).find(
         (page) => page && !page.hidden,
       );
       if (open) showPage("translate");
-      // What was read behind the mode goes with it: the page is not there any
-      // more, and a token left in a field is a token left in a field.
-      els.dataToken.value = "";
-      devReport = null;
-      els.dataBody.hidden = true;
-      els.dataCopy.hidden = true;
-      setDataState("");
+      clearDevReport();
     }
+  }
+
+  let reportGeneration = 0;
+  function clearDevReport() {
+    reportGeneration++;
+    els.dataToken.value = "";
+    devReport = null;
+    els.dataBody.hidden = true;
+    els.dataCopy.hidden = true;
+    setDataState("");
   }
 
   /** Writes the subtitle settings into the page. */
@@ -1726,34 +1714,17 @@
   }
 
   /** The services of the dropdown, in the order it offers them. */
-  const SERVICES = ["cloud-baidu", "cloud-youdao", "google", "api-baidu", "api-openai", "offline"];
-
-  /**
-   * The services that only exist once the reader has filled something in.
-   *
-   * Their credentials live on the General page, and one that has not been filled
-   * in is not an engine to offer: it is a name that would answer with an error,
-   * which is worse than not being in the list. The backend applies the same rule
-   * to the settings file, so the list and the translation cannot disagree.
-   */
-  const CREDENTIAL_SERVICES = ["api-baidu", "api-openai"];
-
-  /** Whether each of those is filled in, as the fields on the General page say. */
-  const credentials = {};
-
-  /** Reads the General page's fields, which is what makes an entry appear. */
+  // Both windows offer the same providers, based on configured credentials.
+  let offered = [];
   function readCredentials() {
-    credentials["api-baidu"] = Boolean(
-      els.apiBaiduAppId.value.trim() && els.apiBaiduKey.value.trim(),
-    );
-    credentials["api-openai"] = Boolean(
-      els.apiChatKey.value.trim() && els.apiChatModel.value.trim(),
-    );
+    offered = Glossy.availableServices({
+      service: pickedService ? els.service.value : settings?.service,
+      apiBaidu: { appId: els.apiBaiduAppId.value, apiKey: els.apiBaiduKey.value },
+      apiOpenai: { apiKey: els.apiChatKey.value, model: els.apiChatModel.value },
+    });
   }
-
-  /** The services the reader may choose from, in the order the dropdown shows them. */
   function offeredServices() {
-    return SERVICES.filter((id) => CREDENTIAL_SERVICES.indexOf(id) === -1 || credentials[id]);
+    return offered;
   }
 
   /**
@@ -1765,7 +1736,7 @@
    * what the backend's `service_order` is written to expect.
    */
   function fallbackServices() {
-    return offeredServices().filter((id) => id !== "offline");
+    return offeredServices().filter(id => !["offline", "cloud-tencent", "cloud-llm"].includes(id));
   }
 
   /** Keeps every service once, and drops anything this build does not offer. */
@@ -1875,8 +1846,8 @@
     scheduleSave();
   }
 
-  const { loadHistory, renderHistory, historyButton, clearHistory } =
-    Glossy.createHistoryPanel({ els, redrawing, keptIn, toggleKept, showToast, STAR_ICON, COPY_ICON, REMOVE_ICON });
+  const { loadHistory, renderHistory, historyButton, clearHistory, historyNeighbor } =
+    Glossy.createHistoryPanel({ els, redrawing, keptIn, toggleKept, showToast, onHistoryChanged: syncDemoHistory, STAR_ICON, COPY_ICON, REMOVE_ICON });
 
   /** Reads the wordbook the backend keeps and shows it. */
   async function loadVocabulary() {
@@ -1886,6 +1857,7 @@
       vocabulary = [];
     }
     renderVocabulary();
+    syncDemoStar();
   }
 
   /** The key one kept card answers to: a text in one target language. */
@@ -2102,7 +2074,7 @@
   let buildVersion = "";
 
   function renderAppVersion() {
-    els.appVersion.textContent = buildVersion ? Glossy.i18n.t("app.version", buildVersion) : "";
+    els.appVersion.textContent = buildVersion ? Glossy.i18n.t("app.version", Glossy.versionTitle(buildVersion)) : "";
   }
 
   async function loadAppVersion() {
@@ -2112,6 +2084,7 @@
       buildVersion = "";
     }
     renderAppVersion();
+    Glossy.elementArt.setVersion(buildVersion);
   }
 
   function rememberUpdate(info) {
@@ -2160,7 +2133,7 @@
     }
     els.updateUnavailable.hidden = canUpdate;
     els.updateCheck.hidden = !canUpdate;
-    els.checkUpdates.disabled = !canUpdate;
+    els.checkUpdates.closest(".options").hidden = !canUpdate;
   }
 
   /** Fills the dropdown with the programs that currently own a visible window. */
@@ -2213,6 +2186,8 @@
     // was cleared takes the line away with it — the rest of the step says what
     // to press instead.
     const readKey = String(stored.hotkeyOcr || "").trim();
+    $("ocrShortcut").textContent = readKey;
+    $("ocrShortcut").hidden = !readKey;
     els.guideReadKey.textContent = readKey || "Ctrl+Alt+Q";
     els.guideReadKey.parentElement.hidden = !readKey;
   }
@@ -2224,11 +2199,13 @@
    * with a key baked into it, so changing the shortcut changes what it says.
    */
   function syncDemoHint() {
-    els.demoHint.textContent = Glossy.i18n.t("demo.hint", confirmKey);
+    $("guideConfirmKey").textContent = confirmKey;
+    els.demoHint.textContent = Glossy.i18n.t(confirmKey === "Enter" ? "demo.hint" : "demo.customHint", confirmKey);
   }
 
   /** Re-applies the interface language to everything the script writes itself. */
   function applyLanguage() {
+    if (paramsDraft) validateChatParams();
     Glossy.i18n.apply(document);
     syncShortcutHints();
     // The channel list is built from the dictionary, so it is filled after the
@@ -2243,14 +2220,15 @@
     showHotkeys(lastStatus);
     syncAllHotkeyLabels();
     syncDemoHint();
-    fillSample();
     syncDemoLanguage();
+    syncDemoStar();
     renderHistory();
     // The names of the language packs are translated text, so the list is drawn
     // again rather than relabelled in place.
     if (ocrStatus) renderOcrEngine(ocrStatus);
     if (offlineStatus) renderOfflinePack(offlineStatus);
-    if (logStatus) renderLog();
+    if (logStatus && developerMode) renderLog();
+    els.devToggle.textContent = Glossy.i18n.t(developerMode ? "dev.exit" : $("devPrompt").hidden ? "dev.enter" : "dev.cancel");
     if (settings) {
       // A pick that is not saved yet keeps its place; one the engine does not
       // translate settles on the first language it does.
@@ -2265,7 +2243,8 @@
   }
 
   /** Re-labels the translation card, and rebuilds the language bar with it. */
-  function syncDemoLanguage() {    els.demoFrom.setAttribute("aria-label", Glossy.i18n.t("popup.sourceLang"));
+  function syncDemoLanguage() {
+    els.demoFrom.setAttribute("aria-label", Glossy.i18n.t("popup.sourceLang"));
     els.demoTo.setAttribute("aria-label", Glossy.i18n.t("popup.targetLang"));
     els.demoSwap.setAttribute("aria-label", Glossy.i18n.t("popup.swap"));
     if (!els.demoLangbar.hidden) showLanguages(demoResult);
@@ -2292,7 +2271,11 @@
     els.apiChatEndpoint.value = chat.endpoint || "";
     els.apiChatKey.value = chat.apiKey || "";
     els.apiChatModel.value = chat.model || "";
+    if (document.activeElement !== els.apiChatParams && !paramsDraft) {
+      els.apiChatParams.value = chat.extraParams || "";
+    }
     readCredentials();
+    fillServiceOptions();
     els.enabled.checked = !!next.enabled;
     els.triggerOnDrag.checked = !!next.triggerOnDrag;
     els.triggerOnDoubleClick.checked = !!next.triggerOnDoubleClick;
@@ -2321,6 +2304,8 @@
     els.wordSentence.checked = !!next.wordSentence;
     els.sentencePairs.checked = !!next.sentencePairs;
     els.compactPopup.checked = !!next.compactPopup;
+    motion.apply(next.disabledMotion);
+    for (const box of effects) box.checked = !next.disabledMotion?.includes(box.dataset.motion);
     els.speechRate.value = String(pick(SPEECH_RATES, next.speechRate, 0));
     els.fallbackEnabled.checked = next.fallbackEnabled !== false;
     fallbackOrder = normalizeFallbackOrder(next.fallbackOrder);
@@ -2345,7 +2330,6 @@
     Glossy.i18n.set(els.uiLang.value);
     els.options.dataset.disabled = String(!next.enabled);
     applyLanguage();
-    syncChannelQuota();
   }
 
   /** The recorded combinations, keyed the way the settings store them. */
@@ -2364,6 +2348,7 @@
     return {
       ...settings,
       ...hotkeyValues(),
+      developerMode,
       enabled: els.enabled.checked,
       triggerOnDrag: els.triggerOnDrag.checked,
       triggerOnDoubleClick: els.triggerOnDoubleClick.checked,
@@ -2389,6 +2374,7 @@
       wordSentence: els.wordSentence.checked,
       sentencePairs: els.sentencePairs.checked,
       compactPopup: els.compactPopup.checked,
+      disabledMotion: disabledMotion(),
       speechRate: numberOr(els.speechRate.value, 0),
       fallbackEnabled: els.fallbackEnabled.checked,
       fallbackOrder: fallbackOrder.slice(),
@@ -2402,7 +2388,7 @@
       targetLang: pickedTarget ? els.targetLang.value : String(stored.targetLang || ""),
       uiLang: els.uiLang.value,
       // The credentials of the two entries of the reader's own, as the fields on
-      // the General page hold them. The backend protects what it writes.
+      // the service page hold them. The backend protects what it writes.
       apiBaidu: {
         appId: els.apiBaiduAppId.value.trim(),
         apiKey: els.apiBaiduKey.value.trim(),
@@ -2411,6 +2397,7 @@
         endpoint: els.apiChatEndpoint.value.trim(),
         apiKey: els.apiChatKey.value.trim(),
         model: els.apiChatModel.value.trim(),
+        extraParams: paramsDraft ? stored.apiOpenai?.extraParams || "" : els.apiChatParams.value.trim(),
       },
       guideSeen,
     };
@@ -2424,7 +2411,7 @@
   async function save(announce = true) {
     try {
       apply(await Glossy.invoke("save_settings", { settings: collect() }));
-      if (announce) showToast(Glossy.i18n.t("toast.saved"));
+      if (announce) showSaved();
       await refreshStatus();
       // A change of the cap, or of nothing at all: the list stays right by
       // asking the backend what it remembers.
@@ -2495,10 +2482,12 @@
 
   async function runDemo(value) {
     const text = String(value || "").trim();
-    if (text.length < 2) return;
+    if (!text) return;
 
     demoValue = text;
     demoResult = null;
+    syncDemoStar();
+    els.demoOpen.disabled = true;
     const mine = ++demoTicket;
     els.demoCard.hidden = false;
     els.demoHeadword.textContent = text;
@@ -2513,10 +2502,7 @@
       if (mine !== demoTicket) return;
       demoResult = result;
       demoDetected = result.sourceLang || "";
-      Glossy.render.result(els.demoResult, result, {
-        showOriginal: els.showOriginal.checked,
-        compact: els.compactPopup.checked,
-      });
+      els.demoOpen.disabled = false;
       if (result.sourceText) els.demoHeadword.textContent = String(result.sourceText);
       showLanguages(result);
       refineDemo(result, mine);
@@ -2524,29 +2510,22 @@
       if (mine !== demoTicket) return;
       Glossy.render.error(els.demoResult, Glossy.errorMessage(error), () => runDemo(text));
     }
-    // A translation through the shared server eats into the allowance shown
-    // under the address, and a refusal is exactly when it is worth looking at,
-    // so what is left is read again either way.
-    if (cloudQuotaVisible() && mine === demoTicket) refreshCloudQuota();
   }
 
   /** Grows the demo card into the full word entry once the lookups have
       answered, the same way the floating popup does. */
   async function refineDemo(result, mine) {
-    if (!result || result.kind !== "word") return;
-    if (result.phonetic && (result.meanings || []).length && result.example) return;
+    if (result.kind !== "word" || (result.phonetic && (result.meanings || []).length && result.example)) {
+      drawDemo();
+      return;
+    }
 
-    const waiting = { ...result, phonetic: null, meanings: [], example: null };
-    Glossy.render.result(els.demoResult, waiting, {
-      showOriginal: els.showOriginal.checked,
-      compact: els.compactPopup.checked,
-      pending: true,
-    });
+    drawDemo(true);
 
     let details = null;
     try {
       details = await Glossy.invoke("word_details", {
-        text: result.sourceText || text,
+        text: result.sourceText || demoValue,
         sourceLang: demoPair.source === AUTO ? null : demoPair.source,
         targetLang: result.targetLang || null,
       });
@@ -2568,17 +2547,86 @@
       forms: (demoResult.forms || []).length ? demoResult.forms : (details && details.forms) || [],
       context: demoResult.context || (details && details.context) || null,
     };
-    // Drawn either way, so the card loses its placeholder when the lookups have
-    // nothing to add.
+    // Do not replace a focused original while a correction is being typed.
+    if (document.activeElement?.isContentEditable && els.demoResult.contains(document.activeElement)) {
+      document.activeElement.addEventListener("blur", () => {
+        if (mine === demoTicket && demoResult) drawDemo();
+      }, { once: true });
+    } else drawDemo();
+  }
+
+  function syncDemoStar() {
+    const kept = !!demoResult && !!keptIn(demoResult);
+    els.demoStar.hidden = !demoResult;
+    els.demoStar.setAttribute("aria-pressed", String(kept));
+    els.demoStar.title = Glossy.i18n.t(kept ? "popup.unstar" : "popup.star");
+    els.demoStar.setAttribute("aria-label", els.demoStar.title);
+  }
+
+  function syncDemoHistory() {
+    for (const arrow of els.demoResult.querySelectorAll(".history-step")) {
+      arrow.disabled = !historyNeighbor(demoResult, Number(arrow.dataset.step));
+    }
+  }
+
+  function stepDemoHistory(direction) {
+    const entry = historyNeighbor(demoResult, direction);
+    if (!entry) return;
+    demoTicket++;
+    demoResult = entry.result;
+    demoValue = demoResult.sourceText;
+    demoDetected = demoResult.sourceLang || "";
+    demoPair = { source: AUTO, target: demoResult.targetLang || null };
+    els.demoHeadword.textContent = demoValue;
+    showLanguages(demoResult);
     drawDemo();
   }
 
-  /** Draws the sample card, with the switches of the popup applied to it. */
-  function drawDemo() {
+  function openServicePicker() {
+    els.demoService.focus();
+    try {
+      els.demoService.showPicker?.();
+    } catch {
+      // The focused select remains usable on older WebView versions.
+    }
+  }
+
+  function drawDemo(pending = false) {
+    syncDemoStar();
+    const ticket = demoTicket;
     Glossy.render.result(els.demoResult, demoResult, {
       showOriginal: els.showOriginal.checked,
       compact: els.compactPopup.checked,
+      pending,
+      confirmKey,
+      onRetranslate: (text) => {
+        if (ticket !== demoTicket) return;
+        if (els.demoText.value.trim() === demoValue) els.demoText.value = text;
+        runDemo(text);
+      },
+      onHistory: Number(els.historyLimit.value) > 0 ? stepDemoHistory : null,
+      onChooseService: openServicePicker,
+      onUpdate: () => els.updatePage.click(),
     });
+    syncDemoHistory();
+  }
+
+  els.demoStar.innerHTML = STAR_ICON;
+  els.demoStar.addEventListener("click", async () => {
+    if (!demoResult || els.demoStar.disabled) return;
+    els.demoStar.disabled = true;
+    try {
+      await toggleKept(demoResult);
+    } finally {
+      els.demoStar.disabled = false;
+    }
+  });
+  els.demoShot.addEventListener("click", () => els.ocrRun.click());
+  els.demoOpen.addEventListener("click", () => openDemoPopup(demoValue, demoResult));
+
+  function openDemoPopup(text, result) {
+    if (!text) return;
+    Glossy.invoke("show_popup", { text, result }).catch((error) => showToast(Glossy.errorMessage(error)));
   }
 
   /** Label of the entry that hands the source language over to the provider. */
@@ -2667,7 +2715,7 @@
   function swapDemo() {
     if (!demoResult || !demoResult.translation) return;
     const value = String(demoResult.translation).trim();
-    if (value.length < 2) return;
+    if (!value) return;
 
     const source = demoPair.source === AUTO ? demoResult.sourceLang : demoPair.source;
     const target = demoPair.target || demoResult.targetLang;
@@ -2690,20 +2738,12 @@
 
   function translateHighlighted() {
     const picked = highlighted().replace(/\s+/g, " ").trim();
-    if (picked.length < 2) return;
-    selection = picked;
+    if (!picked) return;
     els.selectionHint.textContent = picked.length > 42 ? picked.slice(0, 42) + "…" : picked;
     // A brand new selection starts from the configured languages again, exactly
     // like the popup does for every captured selection.
     resetDemoLanguages();
     runDemo(picked);
-  }
-
-  /** Keeps the sample text in the box while the user has not typed anything. */
-  function fillSample() {
-    const next = Glossy.i18n.t("demo.demoText");
-    if (!els.demoText.value || els.demoText.value === sampleText) els.demoText.value = next;
-    sampleText = next;
   }
 
   /** Draws the card again, so a units or a language change lands on the spot. */
@@ -2734,14 +2774,13 @@
     demoValue = "";
     demoResult = null;
     demoDetected = "";
-    selection = "";
     resetDemoLanguages();
     els.demoText.value = "";
     els.demoCard.hidden = true;
     els.demoHeadword.textContent = "";
     els.demoResult.innerHTML = "";
     els.demoLangbar.hidden = true;
-    els.selectionHint.textContent = Glossy.i18n.t("demo.nothing");
+    els.selectionHint.textContent = "";
   }
 
   els.options.addEventListener("change", scheduleSave);
@@ -2775,7 +2814,6 @@
     scheduleSave();
   });
   els.service.addEventListener("change", () => chooseService(els.service.value));
-  els.cloudQuotaRefresh.addEventListener("click", () => refreshCloudQuota());
   els.ignoredRunning.addEventListener("change", () => {
     const picked = els.ignoredRunning.value;
     els.ignoredRunning.value = "";
@@ -2843,6 +2881,36 @@
     els.apiChatKey,
     els.apiChatModel,
   ].forEach((field) => field.addEventListener("input", () => setCredentials()));
+  // Keep incomplete JSON on screen without changing live requests.
+  let paramsDraft = false;
+  function validateChatParams() {
+    const raw = els.apiChatParams.value.trim();
+    const t = Glossy.i18n.t;
+    let message = "";
+    try {
+      const params = JSON.parse(raw || "{}");
+      if (!params || typeof params !== "object" || Array.isArray(params)) {
+        message = t("api.paramsInvalid");
+      } else {
+        const reserved = ["model", "messages", "stream", "api_key", "apiKey", "authorization"]
+          .find(key => Object.hasOwn(params, key));
+        if (reserved) message = t("api.paramsReserved").replace("{0}", reserved);
+        else if (params.temperature != null && !Number.isFinite(params.temperature)) {
+          message = t("api.paramsTemperature");
+        }
+      }
+    } catch {
+      message = t("api.paramsInvalid");
+    }
+    paramsDraft = Boolean(message);
+    els.apiChatParams.setAttribute("aria-invalid", String(paramsDraft));
+    $("apiParamsError").textContent = message;
+    $("apiParamsError").hidden = !paramsDraft;
+  }
+  els.apiChatParams.addEventListener("input", () => {
+    validateChatParams();
+    if (!paramsDraft) scheduleSave();
+  });
   const accentCustom = $("accentCustom");
   if (accentCustom) {
     // The system's picker fires `input` while it is being dragged, so a colour
@@ -2884,6 +2952,9 @@
   els.unitsEnabled.addEventListener("change", () => setUnits(els.unitsEnabled.checked));
   els.fallbackEnabled.addEventListener("change", renderFallbackOrder);
   els.compactPopup.addEventListener("change", () => {
+    if (demoResult) drawDemo();
+  });
+  els.showOriginal.addEventListener("change", () => {
     if (demoResult) drawDemo();
   });
 
@@ -2995,36 +3066,82 @@
     drawSubtitleState();
   });
 
-  // Developer mode: the key is checked in the backend, so the field is only a
-  // way of asking and what was answered is what turns the pages on.
-  els.devUnlock.addEventListener("click", () => unlockDeveloper());
-  els.devKey.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") unlockDeveloper();
-  });
-  els.devLock.addEventListener("click", async () => {
+  async function attempts() {
+    const left = await Glossy.invoke("dev_remaining").catch(() => null);
+    $("devGate").hidden = !left;
+    $("devWarning").textContent = Glossy.i18n.t("dev.warning", left);
+    return left;
+  }
+  attempts();
+  async function changeSession(token) {
+    if (els.devToggle.disabled) return;
+    els.devToggle.disabled = $("devVerify").disabled = els.dataToken.disabled = true;
+    els.dataToken.value = "";
+    $("devError").textContent = Glossy.i18n.t("dev.wait");
     try {
-      apply(await Glossy.invoke("developer_lock"));
+      developerMode = await Glossy.invoke("dev_session", { token });
+      $("devPrompt").hidden = true;
+      applyDeveloperMode();
     } catch (error) {
-      devFailed(error);
-    }
-  });
-
-  async function unlockDeveloper() {
-    els.devState.textContent = "";
-    els.devState.removeAttribute("data-tone");
-    try {
-      apply(await Glossy.invoke("developer_unlock", { key: els.devKey.value }));
-      els.devKey.value = "";
-    } catch (error) {
-      devFailed(error);
+      const left = await attempts();
+      const message = Glossy.i18n.t(left === null ? "dev.storage" : left === 0 ? "dev.exhausted" :
+        ["dev.refused","dev.closed","dev.storage","dev.noToken"].includes(String(error)) ? String(error) : "dev.unreadable");
+      $("devError").textContent = message;
+      if (!left || token === null) showToast(message);
+    } finally {
+      els.devToggle.disabled = $("devVerify").disabled = els.dataToken.disabled = false;
     }
   }
-
-  /** Shows why the mode could not be changed; a wrong key is its own answer. */
-  function devFailed(error) {
-    const wrong = Glossy.errorMessage(error) === "dev.key";
-    els.devState.setAttribute("data-tone", "bad");
-    els.devState.textContent = Glossy.i18n.t(wrong ? "dev.wrongKey" : "dev.failed");
+  els.devToggle.addEventListener("click", () => {
+    if (developerMode) return changeSession(null);
+    $("devPrompt").hidden = !$("devPrompt").hidden;
+    $("devError").textContent = els.dataToken.value = "";
+    els.devToggle.textContent = Glossy.i18n.t($("devPrompt").hidden ? "dev.enter" : "dev.cancel");
+    if (!$("devPrompt").hidden) {
+      attempts();
+      els.dataToken.focus();
+    }
+  });
+  $("devVerify").addEventListener("click", () => changeSession(els.dataToken.value.trim()));
+  els.dataToken.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && !event.repeat) $("devVerify").click();
+  });
+  $("openDiagnostics").addEventListener("click", () => {
+    if (!developerMode) return;
+    showPage("backup");
+    $("page-backup").lastElementChild.scrollIntoView({ block: "start" });
+  });
+  $("copyDiagnostics").addEventListener("click", async () => {
+    if (!developerMode) return;
+    // Exclude text, logs, tokens, credentials and device IDs.
+    const summary = {
+      version: buildVersion,
+      selection: els.enabled.checked,
+      hooked: lastStatus?.hooked ?? null,
+      language: els.uiLang.value,
+      service: els.service.value,
+      popupWidth: els.popupWidth.value,
+      fontScale: els.fontScale.value,
+      displayScale: window.devicePixelRatio,
+    };
+    try {
+      await Glossy.invoke("copy_text", { text: JSON.stringify(summary, null, 2) });
+      showToast(Glossy.i18n.t("render.copied"));
+    } catch {
+      showToast(Glossy.i18n.t("dev.copyFailure"));
+    }
+  });
+  $("projectLink").addEventListener("click", () => openProject(false));
+  for (const button of document.querySelectorAll(".sponsor-link")) {
+    motion.sponsor(button, () => openProject(true));
+  }
+  $("openResources").addEventListener("click", () => showPage("resources"));
+  async function openProject(sponsor) {
+    try {
+      await Glossy.invoke("open_project", { sponsor });
+    } catch {
+      showToast(Glossy.i18n.t("brand.failed"));
+    }
   }
 
   /* ---- What the deployment says about its own counters ------------------- */
@@ -3078,7 +3195,6 @@
   function renderDevReport(report) {
     const day = String((report && report.day) || "");
     const today = (report && report.today) || {};
-    const limits = (report && report.limits) || {};
     const readings = (report && report.readings) || {};
     const rate = today.rate || {};
 
@@ -3087,64 +3203,40 @@
       day,
       readAt(report.generatedAt),
     );
-    els.dataToday.textContent =
-      Number(limits.charsTotal) > 0
-        ? Glossy.i18n.t(
-            "data.today",
-            count(today.chars),
-            count(limits.charsTotal),
-            count(today.requests),
-            count(today.remaining),
-          )
-        : Glossy.i18n.t("data.todayNoLimit", count(today.chars), count(today.requests));
+    els.dataToday.textContent = Glossy.i18n.t("data.todayNoLimit", count(today.chars), count(today.requests));
     els.dataWho.textContent = Glossy.i18n.t(
       "data.who",
       count(today.installations),
       count(today.addresses),
     );
-    els.dataRate.textContent = Glossy.i18n.t(
-      "data.rate",
-      count(rate.requests),
-      count(limits.requestsPerMinute),
-    );
+    els.dataRate.textContent = Glossy.i18n.t("data.rate", count(rate.requests));
     fillBusiest(els.dataInstallations, "data.busiestInstallations", today.busiestInstallations);
     fillBusiest(els.dataAddresses, "data.busiestAddresses", today.busiestAddresses);
-    els.dataReadings.textContent =
-      Number(readings.perInstallation) > 0
-        ? Glossy.i18n.t(
-            "data.readings",
-            count(readings.total),
-            count(readings.installations),
-            count(readings.perInstallation),
-          )
-        : Glossy.i18n.t(
-            "data.readingsNoLimit",
-            count(readings.total),
-            count(readings.installations),
-          );
-    els.dataLimits.textContent = Glossy.i18n.t(
-      "data.limits",
-      count(limits.charsPerClient),
-      count(limits.charsPerIp),
-      count(limits.maxCharsPerRequest),
-    );
+    els.dataReadings.textContent = Glossy.i18n.t("data.readingsNoLimit", count(readings.total), count(readings.installations));
 
     els.dataBody.hidden = false;
     els.dataCopy.hidden = false;
   }
 
-  /** Asks the deployment for its report, with the token that was typed in. */
+  /** The Rust session supplies the verified credential. */
   async function readDevReport() {
+    if (!developerMode || els.dataRead.disabled) return;
+    const generation = reportGeneration;
     els.dataRead.disabled = true;
     setDataState("data.reading");
     try {
-      const report = await Glossy.invoke("dev_stats", { token: els.dataToken.value });
+      const report = await Glossy.invoke("dev_stats");
+      if (!developerMode || generation !== reportGeneration) return;
       devReport = report;
       setDataState("");
       renderDevReport(report);
     } catch (error) {
-      // The token stays in the field: whoever mistyped it can fix one character
-      // rather than the whole thing, and a refused report is not a report.
+      if (generation !== reportGeneration) return;
+      if (["dev.refused","dev.closed","dev.locked"].includes(String(error))) {
+        developerMode = false;
+        applyDeveloperMode();
+        return;
+      }
       devReport = null;
       els.dataBody.hidden = true;
       els.dataCopy.hidden = true;
@@ -3156,9 +3248,7 @@
   }
 
   els.dataRead.addEventListener("click", () => readDevReport());
-  els.dataToken.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") readDevReport();
-  });
+
   els.dataCopy.addEventListener("click", async () => {
     if (!devReport) return;
     try {
@@ -3504,13 +3594,13 @@
   });
   els.demoRun.addEventListener("click", () => {
     const picked = highlighted().replace(/\s+/g, " ").trim();
-    runDemo(picked.length >= 2 ? picked : els.demoText.value);
+    runDemo(picked || els.demoText.value);
   });
   els.demoService.addEventListener("change", () => chooseService(els.demoService.value));
   els.demoClear.addEventListener("click", clearDemo);
   els.demoText.addEventListener("keydown", (event) => {
     // Which key confirms is the reader's own setting, and the card they paste
-    // into answers to the same one (**General → the text you typed**).
+    // into answers to the same one (**Shortcuts → the text you typed**).
     if (!Glossy.keycombo.holds(event, confirmKey)) return;
     event.preventDefault();
     runDemo(els.demoText.value);
@@ -3519,7 +3609,7 @@
     // The new text lands after the event, so the run waits a beat for it.
     setTimeout(() => {
       const value = els.demoText.value.trim();
-      if (value.length < 2) return;
+      if (!value) return;
       resetDemoLanguages();
       runDemo(value);
     }, 0);
@@ -3537,9 +3627,8 @@
   });
   els.demoSwap.addEventListener("click", swapDemo);
   els.demoPopup.addEventListener("click", () => {
-    const value = selection || els.demoText.value.replace(/\s+/g, " ").trim();
-    if (value.length < 2) return;
-    Glossy.invoke("show_popup", { text: value }).catch(() => {});
+    const value = highlighted().trim() || els.demoText.value.trim();
+    openDemoPopup(value, value === demoValue ? demoResult : null);
   });
 
   // A pending change is written before the window goes away, whichever way it
@@ -3547,15 +3636,8 @@
   // A translation made anywhere else — the popup, the hotkey — lands in the
   // history while this window may be open, so the list reloads on the signal
   // instead of waiting for the next start.
-  // Every translation the app makes lands here, wherever it was started from —
-  // the card on this page, the floating popup, a screenshot — and one that went
-  // through Glossy's server spent part of the allowance shown above. A line that
-  // is only written when a page is drawn again reads as "nothing was spent" for
-  // as long as the window stays open, which is the one moment it has to be
-  // right.
   Glossy.listen("glossy://history", () => {
     loadHistory();
-    if (!document.hidden) syncChannelQuota();
   });
   // A word kept from the card (or from the history) arrives here; the stars of
   // the history list are drawn from the same book, so that list follows.
@@ -3577,6 +3659,10 @@
       apply(next);
       return;
     }
+    if (next.service?.startsWith("cloud-") && !offered.includes(next.service)) {
+      offered = Glossy.availableServices(next);
+      fillServiceOptions();
+    }
     const service = serviceOf(next);
     const language = String(next.targetLang || settings.targetLang || "");
     const switched = els.service.value !== service;
@@ -3588,7 +3674,6 @@
     if (switched) {
       els.service.value = service;
       syncService();
-      syncChannelQuota();
       dropUnservedPair();
     }
     if (els.targetLang.value !== language) els.targetLang.value = fillLanguages(language);
@@ -3596,6 +3681,8 @@
   });
   document.addEventListener("visibilitychange", async () => {
     if (document.hidden) {
+      els.dataToken.value = "";
+      clearDevReport();
       flushSave();
       return;
     }
@@ -3605,13 +3692,12 @@
     // the next save reads it.
     if (pending) {
       flushSave();
-      // Nothing below redrew the pages, so the allowance line still holds what
-      // it held when the window went away.
-      syncChannelQuota();
+
       return;
     }
     try {
       apply(await Glossy.readSettings());
+      if (!$("page-translate").hidden) refreshServices();
     } catch (error) {
       console.warn("glossy: cannot re-read the settings", error);
     }
@@ -3619,9 +3705,7 @@
   window.addEventListener("blur", flushSave);
   window.addEventListener("focus", () => {
     if (ocrEngineVisible()) refreshOcrEngine();
-    // Clicking back into the window is the other moment the allowance has to
-    // stop showing what it showed before the window was left.
-    syncChannelQuota();
+
   });
   window.addEventListener("pagehide", flushSave);
   window.addEventListener("beforeunload", flushSave);
@@ -3636,7 +3720,7 @@
   }
 
   /** Pages that no longer stand on their own, and the page that holds them now. */
-  const MERGED_PAGES = { shortcuts: "general", trigger: "general" };
+  const MERGED_PAGES = { units: "reading", trigger: "general" };
   /** Pages that are closed for now; their sidebar entries are disabled. */
   const CLOSED_PAGES = ["document"];
 
@@ -3647,6 +3731,13 @@
   }
 
   /** Shows one page of the sidebar, marks it current, and remembers it. */
+  async function refreshServices() {
+    await Glossy.refreshCloudChoices();
+    const previous = offeredServices().join();
+    readCredentials();
+    if (previous !== offeredServices().join()) fillServiceOptions();
+  }
+
   function showPage(name) {
     const alias = MERGED_PAGES[name] || name;
     const open =
@@ -3654,6 +3745,7 @@
       CLOSED_PAGES.indexOf(alias) < 0 &&
       Boolean(document.getElementById("page-" + alias));
     const wanted = open ? alias : NAV_ITEMS[0].dataset.page;
+    if (wanted === "translate") refreshServices();
     PAGES.forEach((page) => {
       page.hidden = page.id !== "page-" + wanted;
     });
@@ -3666,16 +3758,20 @@
     } catch (error) {
       // Without storage the pages still switch, the window just does not recall.
     }
+    Glossy.elementArt.showPage(wanted);
     watchSubtitle(wanted === "subtitle");
     if (wanted === "resources") {
       refreshOcrEngine();
       refreshOfflinePack();
     }
-    if (wanted === "backup") refreshLog();
-    // A token that is already in the field is what the page was left with, so
-    // coming back to it reads again rather than showing what it showed before.
-    if (wanted === "data" && els.dataToken.value.trim()) readDevReport();
-    syncChannelQuota();
+    document.querySelector("main").scrollTop = 0;
+    if (wanted === "backup" && developerMode) refreshLog();
+    if (wanted !== "data" && devReport) clearDevReport();
+    if (wanted !== "updates") {
+      els.dataToken.value = "";
+      $("devPrompt").hidden = true;
+      if (!developerMode) els.devToggle.textContent = Glossy.i18n.t("dev.enter");
+    }
   }
 
   NAV_ITEMS.forEach((item) => {
@@ -3725,8 +3821,6 @@
     });
   });
 
-  showPage(rememberedPage());
-
   (async function start() {
     // Resolved before the settings paint the window, so the effect is in place
     // from the first frame on.
@@ -3743,6 +3837,7 @@
     } catch (error) {
       showToast(Glossy.i18n.t("toast.loadFailed") + Glossy.errorMessage(error));
     }
+    showPage(rememberedPage());
     // The very first launch of a build that has a guide gets the guide: the
     // settings say whether it has been seen, and opening it writes that down.
     if (settings && !settings.guideSeen) openGuide();

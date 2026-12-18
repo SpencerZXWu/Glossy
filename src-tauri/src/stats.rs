@@ -2,10 +2,7 @@
 //!
 //! The server keeps a day's counters to hold the free allowance honest;
 //! `/v1/stats` is those same numbers read the other way round — how much of the
-//! day is gone, whose it went to, and what the month has spent on readings. It
-//! answers only to the token the deployment named, so the token is typed into
-//! the window by hand and kept there for as long as the window is open: it is
-//! never written to the settings file, and a window that is closed forgets it.
+//! day is gone. The token is held only in the current Rust session.
 //!
 //! Nothing about the report touches the counters: it books no characters and
 //! moves no allowance, which is what makes it safe to ask for as often as one
@@ -34,7 +31,14 @@ pub async fn report(token: &str) -> Result<serde_json::Value, String> {
         return Err(NO_TOKEN.to_string());
     }
     let endpoint = cloud_endpoint().map_err(|_| UNREADABLE.to_string())?;
-    let client = crate::translate::client().map_err(|_| UNREADABLE.to_string())?;
+    if !endpoint.starts_with("https://") {
+        return Err(UNREADABLE.into());
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|_| UNREADABLE.to_string())?;
     let response = client
         .get(format!("{endpoint}/v1/stats"))
         .header("Authorization", format!("Bearer {token}"))
@@ -48,37 +52,45 @@ pub async fn report(token: &str) -> Result<serde_json::Value, String> {
     let status = response.status();
     let body = response.text().await.map_err(|_| UNREADABLE.to_string())?;
 
-    // A refusal is either a token that does not match or a deployment that has
-    // not set one at all, and the two are told apart by the code the server
-    // sends. What the server said also goes to the log, because it is the only
-    // place the difference is visible after the fact.
-    if status == reqwest::StatusCode::FORBIDDEN {
-        let code = serde_json::from_str::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|data| {
-                data.get("code")
-                    .and_then(|value| value.as_str())
-                    .map(str::to_string)
-            })
-            .unwrap_or_default();
-        crate::log::note!(
-            "glossy: the server report was refused ({code}): {}",
-            body.trim()
-        );
-        return Err(if code == "not_configured" {
-            CLOSED
-        } else {
-            REFUSED
-        }
-        .to_string());
-    }
-    if !status.is_success() {
-        crate::log::note!(
-            "glossy: the server report answered HTTP {status}: {}",
-            body.trim()
-        );
-        return Err(UNREADABLE.to_string());
-    }
+    parse(status, &body)
+}
 
-    serde_json::from_str(&body).map_err(|_| UNREADABLE.to_string())
+fn parse(status: reqwest::StatusCode, body: &str) -> Result<serde_json::Value, String> {
+    let value: serde_json::Value = serde_json::from_str(body).map_err(|_| UNREADABLE)?;
+    if status == reqwest::StatusCode::FORBIDDEN {
+        return Err(match value["code"].as_str() {
+            Some("forbidden") => REFUSED,
+            Some("not_configured") => CLOSED,
+            _ => UNREADABLE,
+        }
+        .into());
+    }
+    if !status.is_success()
+        || value["ok"] != true
+        || value["service"] != "glossy-cloud"
+        || !value["today"].is_object()
+    {
+        return Err(UNREADABLE.into());
+    }
+    Ok(value)
+}
+
+#[test]
+fn only_explicit_denial_counts() {
+    use reqwest::StatusCode as Code;
+    assert_eq!(
+        parse(Code::FORBIDDEN, r#"{"code":"forbidden"}"#).unwrap_err(),
+        REFUSED
+    );
+    assert_eq!(
+        parse(Code::FORBIDDEN, r#"{"code":"not_configured"}"#).unwrap_err(),
+        CLOSED
+    );
+    assert_eq!(parse(Code::FORBIDDEN, "{}").unwrap_err(), UNREADABLE);
+    assert!(parse(Code::OK, "{}").is_err());
+    assert!(parse(
+        Code::OK,
+        r#"{"service":"glossy-cloud","ok":true,"today":{}}"#
+    )
+    .is_ok());
 }

@@ -331,6 +331,7 @@ body.dragging .card::before {
 .content {
   padding: 11px 12px 12px;
   overflow-y: auto;
+  overflow-wrap: anywhere;
   overscroll-behavior: contain;
   user-select: text;
 }
@@ -496,13 +497,16 @@ body.dragging .card::before {
 }
 
 .form-tag {
-  flex: none;
-  min-width: 74px;
+  flex: 0 0 7em;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: calc(11px * var(--popup-font));
 }
 
 .form-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--fg-soft);
 }
 
@@ -700,12 +704,20 @@ body.dragging .card::before {
 /* The mark of the app that asked the engine, at the far right of the same row.
    It is kept faint on purpose: it says where the card comes from without
    competing with the name of the engine that answered. */
+.foot .brand:hover, .foot .brand:focus-visible { opacity: 1; color: var(--accent); }
 .foot .brand {
+  cursor: pointer;
+  padding: 2px 0;
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   gap: 4px;
-  opacity: 0.42;
+  opacity: 0.8;
   font-size: calc(10.5px * var(--popup-font));
   letter-spacing: 0.02em;
 }
@@ -775,7 +787,7 @@ body.dragging .card::before {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin: -3px -7px;
+  margin: -3px 0 -3px -7px;
   padding: 3px 7px;
   border: 0;
   border-radius: 6px;
@@ -1075,3 +1087,40 @@ body[data-state="loading"] .content {
     animation: none;
   }
 }
+
+/* Keep the accent on the header and translation, leaving the reading area clear. */
+.card::before {
+  background: linear-gradient(132deg, var(--accent-soft), transparent 38%), var(--bg);
+  border-color: color-mix(in srgb, var(--accent) 12%, var(--line));
+}
+.bar { padding: 10px 12px 7px 15px; gap: 5px; border-bottom: none; }
+.headword { font-size: calc(15px * var(--popup-font)); font-weight: 650; }
+.langbar { margin: 1px 12px 0; padding: 4px 0 8px; gap: 6px; }
+.lang-select { border-radius: 7px; background-color: var(--bg-soft); }
+.lang-swap { color: var(--accent); }
+.content { padding: 12px 15px 13px; }
+.translation:not(.empty) { font-size: calc(16px * var(--popup-font)); font-weight: 550; line-height: 1.65; }
+body[data-state="word"] .translation:not(.empty) { color: var(--accent); font-weight: 650; }
+.tools { gap: 5px; margin-top: 4px; }
+.tool { border-radius: 7px; background: var(--g-surface-control); }
+.icon-button[data-state="on"] { background: var(--accent-soft); }
+.foot { margin-top: 12px; padding-top: 9px; }
+
+body[data-state="word"] .content:has(> .translation) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  row-gap: 5px;
+}
+body[data-state="word"] .content > * { grid-column: 1 / -1; min-width: 0; }
+body[data-state="word"] .content > :is(.original,.translation):has(+ .tools) {
+  grid-column: 1;
+  margin-bottom: 0;
+  padding-right: 8px;
+}
+body[data-state="word"] .content > :is(.original,.translation) + .tools {
+  grid-column: 2;
+  justify-self: end;
+  margin: 0;
+}
+body[data-state="word"] .phonetic { margin-top: 1px; }

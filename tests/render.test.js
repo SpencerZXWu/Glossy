@@ -143,6 +143,15 @@ test("errorMessage passes a plain string through untouched", () => {
   assert.equal(Glossy.errorMessage(""), "");
 });
 
+test("a broken handshake shows local guidance without the request URL", () => {
+  const { Glossy } = newEnv();
+  const message = "request for url (https://example.com): client error (Connect): unexpected EOF during handshake";
+  assert.match(Glossy.errorMessage(message), /secure connection/);
+  Glossy.i18n.set("zh");
+  assert.match(Glossy.errorMessage(new Error(message)), /稍后重试/);
+  assert.doesNotMatch(Glossy.errorMessage(message), /example.com/);
+});
+
 test("errorMessage unwraps an Error or a rejection value", () => {
   assert.equal(Glossy.errorMessage(new Error("nope")), "nope");
   assert.equal(Glossy.errorMessage({ message: "wrapped" }), "wrapped");
@@ -233,18 +242,33 @@ test("a screenshot that was read shows the text and waits for its button", () =>
   assert.equal(findByClass(node, "engine").textContent, "Baidu Translate");
 });
 
-test("the text of a reading cannot be edited into a translation", () => {
-  const node = target();
-  // The caller offers the usual way back into a translation; the card refuses it,
-  // because leaving an editable field is what translates on every other card.
-  Glossy.render.recognized(
-    node,
-    { sourceText: "fox" },
-    { onRetranslate: () => {}, onTranslate: () => {} },
-  );
+test("OCR corrections are copied locally and sent only on explicit confirmation", () => {
+  const copied = [];
+  const asked = [];
+  const fresh = backend(async (command, payload) => {
+    if (command === "copy_text") copied.push(payload.text);
+  });
+  const node = fresh.document.createElement("div");
+  fresh.Glossy.render.recognized(node, { sourceText: "brownfox" }, {
+    onTranslate: (text) => asked.push(text),
+  });
   const original = findByClass(node, "original");
-  assert.equal(original.getAttribute("contenteditable"), null);
-  assert.equal(original.getAttribute("role"), null);
+  assert.equal(original.getAttribute("contenteditable"), "plaintext-only");
+  original.textContent = "brown fox";
+  original.dispatch("input");
+  original.dispatch("keydown", keyEvent("Enter", { isComposing: true }));
+  original.dispatch("keydown", keyEvent("Enter", { shiftKey: true }));
+  original.dispatch("blur");
+  findByClass(node, "tool").dispatch("click");
+  assert.deepEqual(copied, ["brown fox"]);
+  assert.deepEqual(asked, []);
+  original.dispatch("keydown", keyEvent("Enter"));
+  assert.deepEqual(asked, ["brown fox"]);
+  original.textContent = " ";
+  original.dispatch("input");
+  assert.equal(findByClass(node, "primary-button").disabled, true);
+  original.dispatch("keydown", keyEvent("Enter"));
+  assert.equal(asked.length, 1);
 });
 
 test("a reading with nothing in it draws nothing", () => {
@@ -272,7 +296,7 @@ test("popup.html loads everything needed to display and edit a translation", () 
   );
   const original = findByClass(node, "original");
   original.textContent = "enhance";
-  original.dispatch("keydown", keyEvent("Enter", { ctrlKey: true }));
+  original.dispatch("keydown", keyEvent("Enter"));
   assert.deepEqual(asked, ["enhance"]);
 });
 
@@ -288,10 +312,10 @@ test("the original is editable when the card can translate again", () => {
   assert.equal(original.getAttribute("spellcheck"), "false");
   assert.equal(original.getAttribute("role"), "textbox");
   assert.equal(original.getAttribute("aria-label"), "The text that was translated, editable");
-  assert.ok(original.getAttribute("title").includes("Ctrl+Enter"));
+  assert.ok(original.getAttribute("title").includes("Enter"));
 });
 
-test("Ctrl+Enter in the original translates the corrected text once", () => {
+test("Enter in the original translates the corrected text once", () => {
   const node = target();
   const asked = [];
   Glossy.render.result(
@@ -302,7 +326,7 @@ test("Ctrl+Enter in the original translates the corrected text once", () => {
   const original = findByClass(node, "original");
   original.textContent = "  foxes  ";
 
-  const event = keyEvent("Enter", { ctrlKey: true });
+  const event = keyEvent("Enter");
   original.dispatch("keydown", event);
 
   // The block loses the caret after the edit, and the translation it already
@@ -336,7 +360,7 @@ test("the combination that confirms is the one the settings hold", () => {
   assert.ok(chosen.defaultPrevented);
 });
 
-test("a card that was told nothing still confirms with Ctrl+Enter", () => {
+test("a card that was told nothing confirms with Enter", () => {
   const node = target();
   const asked = [];
   Glossy.render.result(
@@ -346,7 +370,7 @@ test("a card that was told nothing still confirms with Ctrl+Enter", () => {
   );
   const original = findByClass(node, "original");
   original.textContent = "vixen";
-  original.dispatch("keydown", keyEvent("Enter", { ctrlKey: true }));
+  original.dispatch("keydown", keyEvent("Enter"));
   assert.deepEqual(asked, ["vixen"]);
 });
 
@@ -388,7 +412,7 @@ test("the original says when the caret is in it, so the card can let go of Ctrl+
   assert.deepEqual(edits, [true, false]);
 });
 
-test("Ctrl+Enter in the original hands the card its key back", () => {
+test("Enter in the original hands the card its key back", () => {
   const node = target();
   const asked = [];
   const edits = [];
@@ -403,7 +427,7 @@ test("Ctrl+Enter in the original hands the card its key back", () => {
   const original = findByClass(node, "original");
   original.dispatch("focus", { type: "focus" });
   original.textContent = "vixen";
-  original.dispatch("keydown", keyEvent("Enter", { ctrlKey: true }));
+  original.dispatch("keydown", keyEvent("Enter"));
 
   // The field says it took the caret and that it gave it back, which is the
   // pair the card turns into "register the card's accelerator, or let go of
@@ -796,6 +820,25 @@ test("result signs the card with the app mark at the right of the footer", () =>
   const logo = findByClass(brand, "brand-logo");
   assert.ok(logo.src.includes("logo.png"));
   assert.equal(logo.alt, "");
+});
+
+test("the card logo opens only the project link", () => {
+  const commands = [];
+  const fresh = backend(async (command, params) => commands.push([command, params.sponsor]));
+  const node = fresh.document.createElement("div");
+  fresh.Glossy.render.result(node, { kind: "word", translation: "狐狸", provider: "baidu" });
+  findByClass(node, "brand").dispatch("click");
+  assert.deepEqual(commands, [["open_project", false]]);
+});
+
+test("translation errors suggest actions without leaking relay details or counters", () => {
+  const fresh = newEnv().Glossy;
+  fresh.i18n.set("zh");
+  assert.match(fresh.errorMessage("Nothing was selected."), /选择或输入/);
+  assert.match(fresh.errorMessage("No text was found in that part of the screen."), /框选/);
+  assert.match(fresh.errorMessage("The free cloud translation quota for today is used up."), /切换翻译服务/);
+  assert.match(fresh.errorMessage("That selection is longer than the cloud translator accepts in one request."), /分段/);
+  assert.match(fresh.errorMessage("Could not reach the Glossy translation server at https://example.test"), /网络/);
 });
 
 test("result writes translations, definitions and examples as text, not markup", () => {
@@ -1331,7 +1374,7 @@ test("a copy that reached the clipboard tells the caller which side it was", () 
   assert.deepEqual(sides, ["translation"]);
 });
 
-test("a card that can be written back over offers the button on the translation side", () => {
+test("a replaceable selection has matching tool rows and a separate footer action", () => {
   const fresh = backend(() => Promise.resolve(true));
   const node = fresh.document.createElement("div");
   fresh.Glossy.render.result(
@@ -1347,13 +1390,11 @@ test("a card that can be written back over offers the button on the translation 
   );
   const rows = toolsOf(node);
 
-  // The original has no place to be written into, so only the translation side
-  // carries the third button.
   assert.equal(rows.length, 2);
   assert.equal(rows[0].childNodes.length, 2);
-  assert.equal(rows[1].childNodes.length, 3);
+  assert.equal(rows[1].childNodes.length, 2);
   assert.equal(
-    rows[1].childNodes[2].getAttribute("aria-label"),
+    findByClass(findByClass(node, "foot"), "tool replace-action").getAttribute("aria-label"),
     "Replace the original text (Ctrl+Enter)",
   );
 });
@@ -1370,6 +1411,7 @@ test("a card with nothing behind it offers no button to write back", () => {
   });
 
   assert.equal(toolsOf(node)[1].childNodes.length, 2);
+  assert.equal(findByClass(node, "tool replace-action"), null);
 });
 
 test("pressing that button sends the translation to be written over the original", async () => {
@@ -1390,7 +1432,7 @@ test("pressing that button sends the translation to be written over the original
     },
     { overwrite: true },
   );
-  const button = toolsOf(node)[1].childNodes[2];
+  const button = findByClass(node, "tool replace-action");
 
   button.dispatch("click");
   await Promise.resolve();
@@ -1467,7 +1509,7 @@ test("the line says why the engine stepped aside, when the relay told it", () =>
   });
   assert.equal(
     findByClass(node, "foot fallback").textContent,
-    "Baidu Translate did not answer — its allowance is used up",
+    "Baidu Translate · service temporarily unavailable",
   );
 });
 
@@ -1497,7 +1539,7 @@ test("a relay that never answered says so on the line", () => {
   });
   assert.equal(
     findByClass(node, "foot fallback").textContent,
-    "Youdao Translate did not answer — the Glossy relay could not be reached",
+    "Youdao Translate · connection failed",
   );
 });
 

@@ -18,8 +18,8 @@ use crate::log::note;
 use crate::settings::{ApiCredentials, Service, Settings};
 
 pub use self::cloud::{
-    endpoint as cloud_endpoint, new_install_id, quota as cloud_quota, rates as cloud_rates,
-    Quota as CloudQuota,
+    choices as cloud_choices, endpoint as cloud_endpoint, new_install_id, quota as cloud_quota,
+    rates as cloud_rates, Quota as CloudQuota,
 };
 
 /// The free public endpoints reject requests without a browser like agent.
@@ -713,7 +713,7 @@ async fn call_service(
         Service::Google => google::translate(client, text, source, target, kind)
             .await
             .map_err(Failure::from),
-        Service::CloudBaidu | Service::CloudYoudao => {
+        Service::CloudBaidu | Service::CloudYoudao | Service::CloudTencent | Service::CloudLlm => {
             cloud::translate(
                 client,
                 cloud::Request {
@@ -730,7 +730,7 @@ async fn call_service(
         // The two entries of the reader's own: the request goes straight from
         // this machine to the service their account is with, and Glossy's relay
         // is not in the path at all.
-        Service::ApiBaidu | Service::ApiOpenAi => match settings.api_credentials() {
+        Service::ApiBaidu | Service::ApiOpenAi => match settings.api_credentials_for(service) {
             Some(ApiCredentials::Baidu(credentials)) => {
                 api_baidu::translate(
                     client,
@@ -750,7 +750,7 @@ async fn call_service(
             // behind it, so this is a file that was edited while the app was
             // running rather than a state the window can produce.
             None => Err(Failure::plain(
-                "This channel needs credentials of your own. Add them on the General page, or \
+                "This channel needs credentials of your own. Add them in Translation settings, or \
                  choose another channel."
                     .to_string(),
             )),

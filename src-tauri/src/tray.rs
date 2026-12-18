@@ -159,6 +159,9 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             MENU_BOXES => {
                 let app = app.clone();
                 std::thread::spawn(move || {
+                    if !crate::developer::active() {
+                        return;
+                    }
                     if crate::subtitle::boxes().is_none() {
                         crate::ocr::begin_pick(&app, crate::ocr::Pick::SubtitleArea);
                     } else if let Err(error) = crate::subtitle::begin_edit(&app) {

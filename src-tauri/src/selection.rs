@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -33,8 +33,6 @@ use crate::vitals;
 
 /// Minimum pointer travel (physical px) for a press/drag/release to count.
 const DRAG_MIN_PX: i32 = 5;
-/// Maximum delay between the two clicks of a double click.
-const DOUBLE_CLICK_MS: u128 = 450;
 /// Maximum pointer travel between the two clicks of a double click.
 const DOUBLE_CLICK_SLOP: i32 = 6;
 /// How long a double click waits for the rest of a click chain. Triple and
@@ -111,7 +109,7 @@ thread_local! {
 #[derive(Default)]
 struct Tracker {
     down: Option<Down>,
-    last_click: Option<(i32, i32, u128)>,
+    last_click: Option<(i32, i32, u32)>,
 }
 
 struct Down {
@@ -137,13 +135,6 @@ fn on_overlay(x: i32, y: i32) -> bool {
         || ocr::contains(x, y)
 }
 
-fn now_ms() -> u128 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0)
-}
-
 fn send(event: HookEvent) {
     if let Some(tx) = EVENT_TX.get() {
         let _ = tx.send(event);
@@ -162,9 +153,9 @@ fn handle_click(click: Click) {
             Err(_) => return,
         };
         if click.pressed {
-            let now = now_ms();
+            let now = click.time_ms;
             let repeated = tracker.last_click.is_some_and(|(lx, ly, lt)| {
-                now.saturating_sub(lt) <= DOUBLE_CLICK_MS
+                now.wrapping_sub(lt) <= platform::input_hook::double_click_ms()
                     && (x - lx).abs() <= DOUBLE_CLICK_SLOP
                     && (y - ly).abs() <= DOUBLE_CLICK_SLOP
             });
@@ -204,7 +195,7 @@ fn handle_click(click: Click) {
             if moved >= DRAG_MIN_PX {
                 tracker.last_click = None;
             } else {
-                tracker.last_click = Some((x, y, now_ms()));
+                tracker.last_click = Some((x, y, click.time_ms));
             }
             if let Some(trigger) = trigger {
                 timing::mark();
@@ -232,7 +223,12 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
     let (click_tx, click_rx) = channel::<Click>();
     std::thread::spawn(move || {
         for click in click_rx {
-            let _ = std::panic::catch_unwind(|| handle_click(click));
+            if let Err(payload) = std::panic::catch_unwind(|| handle_click(click)) {
+                crate::log::note!(
+                    "glossy: click dispatch failed: {}",
+                    crate::log::panic_message(&*payload)
+                );
+            }
         }
     });
     std::thread::spawn(move || loop {
@@ -392,6 +388,7 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
     if !allows(&settings, trigger) {
         return;
     }
+    let foreground = platform::desktop::foreground_handle();
     // Selections made inside our own windows are handled by the webview.
     if platform::desktop::foreground_is_self() {
         return;
@@ -410,7 +407,13 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
     if platform::desktop::copy_target_is_shell() {
         return;
     }
-    if !mouse_trigger_may_copy(trigger, platform::uia::has_selection()) {
+    // Editors may publish the new selection just after mouse-up.
+    let mut selected = platform::uia::has_selection();
+    if trigger == Trigger::Drag && selected == Some(false) {
+        std::thread::sleep(Duration::from_millis(45));
+        selected = platform::uia::has_selection().or(selected);
+    }
+    if !mouse_trigger_may_copy(trigger, selected) || !platform::desktop::is_foreground(foreground) {
         return;
     }
 
@@ -433,6 +436,9 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
     }
 
     let context = enclosing_sentence(&state.settings(), &text);
+    if !platform::desktop::is_foreground(foreground) {
+        return;
+    }
     // The mouse only asks for the badge; the click on it asks for the translation.
     popup::reveal(app, state, text, context, (x as f64, y as f64), false);
     // Dropped here rather than held to the end of the function so the restore —
@@ -772,7 +778,14 @@ mod tests {
         let (tx, rx) = channel::<HookEvent>();
         let _ = EVENT_TX.set(tx);
 
-        let click = |pressed: bool, x: i32, y: i32| handle_click(Click { pressed, x, y });
+        let click = |pressed: bool, x: i32, y: i32| {
+            handle_click(Click {
+                pressed,
+                x,
+                y,
+                time_ms: 100,
+            })
+        };
         let next = || rx.try_recv().expect("an event was reported");
 
         // A click that never moved selects nothing.

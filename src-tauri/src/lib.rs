@@ -4,6 +4,7 @@
 mod autostart;
 mod classify;
 mod context;
+mod developer;
 mod document;
 mod docx;
 mod history;
@@ -44,67 +45,7 @@ use translate::TranslationResult;
 /// Label of the settings window, which now doubles as the application window.
 pub const MAIN_LABEL: &str = "main";
 
-/// The key that turns the features which are still being built on.
-///
-/// It is checked in the process rather than in the window, so the window never
-/// holds it and a page that was edited cannot turn the switch on by itself. It
-/// is not a secret — anyone who reads the binary can have it, and it guards
-/// nothing but a page of half-finished work — but it keeps those pages out of
-/// the way of a build that is handed to somebody else.
-const DEVELOPER_KEY: &str = "sPencer0308f";
-
-/// Turns the pages that are still being built on, for the one who knows the key.
-///
-/// The settings come back so the window can redraw itself around the switch in
-/// one step instead of asking for them again.
-#[tauri::command]
-fn developer_unlock(
-    app: AppHandle,
-    state: State<'_, Arc<AppState>>,
-    key: String,
-) -> Result<Settings, String> {
-    if key.trim() != DEVELOPER_KEY {
-        log::note!("glossy: a developer key was tried that does not match");
-        return Err("dev.key".to_string());
-    }
-    let mut settings = state.settings();
-    settings.developer_mode = true;
-    settings.save(&app)?;
-    state.set_settings(settings.clone());
-    log::note!("glossy: developer mode is on");
-    let _ = app.emit("glossy://settings", settings.clone());
-    Ok(settings)
-}
-
-/// The report of the deployment this build talks to, for the one running it.
-///
-/// The numbers name installations and what each of them spent, so this is only
-/// answered while developer mode is on. The token is the deployment's own
-/// `ADMIN_TOKEN`: it is one the operator types in, it lives in the window's
-/// field for as long as the window is open, and nowhere on the disk.
-#[tauri::command]
-async fn dev_stats(
-    state: State<'_, Arc<AppState>>,
-    token: String,
-) -> Result<serde_json::Value, String> {
-    if !state.settings().developer_mode {
-        log::note!("glossy: a server report was asked for with developer mode off");
-        return Err("dev.locked".to_string());
-    }
-    stats::report(&token).await
-}
-
-/// Puts the pages that are still being built away again.
-#[tauri::command]
-fn developer_lock(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<Settings, String> {
-    subtitle::stop(&app);
-    let mut settings = state.settings();
-    settings.developer_mode = false;
-    settings.save(&app)?;
-    state.set_settings(settings.clone());
-    let _ = app.emit("glossy://settings", settings.clone());
-    Ok(settings)
-}
+use developer::{dev_remaining, dev_session, dev_stats};
 
 /// Picks the two rectangles the subtitle reading needs and starts it.
 ///
@@ -135,7 +76,7 @@ fn subtitle_stop(app: AppHandle) {
 fn subtitle_edit_start(app: AppHandle) -> Result<(), String> {
     if !app.state::<Arc<AppState>>().settings().developer_mode {
         log::note!("glossy: the subtitle boxes were asked for with developer mode off");
-        return Err("dev.key".to_string());
+        return Err("dev.locked".to_string());
     }
     if subtitle::boxes().is_none() {
         ocr::begin_pick(&app, ocr::Pick::SubtitleArea);
@@ -153,6 +94,9 @@ fn subtitle_edit_cancel(app: AppHandle) {
 /// Moves both boxes to where the editor left them.
 #[tauri::command]
 fn subtitle_edit_apply(app: AppHandle, area: subtitle::CssBox, place: subtitle::CssBox) {
+    if !developer::active() {
+        return;
+    }
     subtitle::edit_apply(&app, area, place);
 }
 
@@ -160,7 +104,7 @@ fn subtitle_edit_apply(app: AppHandle, area: subtitle::CssBox, place: subtitle::
 #[tauri::command]
 fn subtitle_status() -> subtitle::Status {
     subtitle::Status {
-        running: subtitle::running(),
+        running: developer::active() && subtitle::running(),
     }
 }
 
@@ -186,6 +130,7 @@ fn save_settings(
     settings: Settings,
 ) -> Result<Settings, String> {
     let mut settings = settings.sanitized();
+    settings.api_openai.request_parameters()?;
     // Only the very first launch opens the settings window, and that launch is
     // over by now, so the interface never gets to ask for it again.
     settings.first_run = false;
@@ -193,6 +138,7 @@ fn save_settings(
     // saving. What the system reports back is what gets stored, which keeps the
     // checkbox from claiming a state Windows does not have.
     let before = state.settings();
+    settings.developer_mode = before.developer_mode;
     if settings.autostart != before.autostart {
         settings.autostart = match autostart::apply(&app, settings.autostart) {
             Ok(actual) => actual,
@@ -271,19 +217,21 @@ struct LogStatus {
 }
 
 #[tauri::command]
-fn log_status() -> LogStatus {
-    LogStatus {
+fn log_status() -> Result<LogStatus, String> {
+    developer::require()?;
+    Ok(LogStatus {
         path: log::path()
             .map(|path| path.display().to_string())
             .unwrap_or_default(),
         size: log::size(),
         cap: log::CAP,
-    }
+    })
 }
 
 /// Shows the log in File Explorer, so it can be read or handed over.
 #[tauri::command]
 fn log_open_folder() -> Result<(), String> {
+    developer::require()?;
     let path = log::path().ok_or("The log has nowhere to be written yet.")?;
     platform::desktop::open_folder(path)
 }
@@ -291,6 +239,7 @@ fn log_open_folder() -> Result<(), String> {
 /// Puts the log on the clipboard, for pasting into a message.
 #[tauri::command]
 fn log_copy() -> Result<(), String> {
+    developer::require()?;
     let path = log::path().ok_or("The log has nowhere to be written yet.")?;
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("the log could not be read: {error}"))?;
@@ -308,6 +257,7 @@ fn log_copy() -> Result<(), String> {
 /// starts, which names the version, so whoever reads it knows what it came from.
 #[tauri::command]
 fn log_export(app: AppHandle) -> Result<String, String> {
+    developer::require()?;
     let path = log::path().ok_or("The log has nowhere to be written yet.")?;
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let target = app
@@ -323,6 +273,7 @@ fn log_export(app: AppHandle) -> Result<String, String> {
 /// Empties the log. What went wrong before this is gone afterwards.
 #[tauri::command]
 fn log_clear() -> Result<(), String> {
+    developer::require()?;
     log::clear()
 }
 
@@ -386,6 +337,11 @@ async fn cloud_status(state: State<'_, Arc<AppState>>) -> Result<translate::Clou
     let settings = state.settings();
     let client = translate::client()?;
     translate::cloud_quota(&client, &settings.cloud_id).await
+}
+
+#[tauri::command]
+async fn cloud_choices() -> Result<Vec<String>, String> {
+    translate::cloud_choices(&translate::client()?).await
 }
 
 /// The dictionary style extra of a word: phonetic symbols, meanings and one
@@ -530,12 +486,19 @@ async fn vocabulary_reopen(
 /// Shows the floating popup for `text`, anchored to the mouse cursor. The demo
 /// pane uses this to exercise the popup without a global text selection.
 #[tauri::command]
-fn show_popup(app: AppHandle, state: State<'_, Arc<AppState>>, text: String) {
+fn show_popup(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    text: String,
+    result: Option<TranslationResult>,
+) {
     let (x, y) = platform::desktop::cursor_pos();
-    // The demo pane stands in for a selection, so there is no program in front
-    // to read a sentence out of. It stands in for the mouse, too, and so leaves
-    // the click that asks for the translation to be made on the badge.
-    popup::reveal(&app, &state, text, None, (x as f64, y as f64), false);
+    let anchor = (x as f64, y as f64);
+    if let Some(result) = result {
+        popup::reveal_result(&app, &state, result, None, anchor);
+    } else {
+        popup::reveal(&app, &state, text, None, anchor, true);
+    }
 }
 
 /// Sizes and shows the popup; returns the usable height of its monitor in CSS
@@ -619,11 +582,18 @@ fn copy_text(text: String) -> bool {
     platform::clipboard::copy_to_clipboard(&text)
 }
 
-/// Where the newest build of Glossy can be downloaded by hand.
-///
-/// The address is part of the build rather than a value the window sends: a
-/// release that cannot update itself yet is the only thing that ever needs a
-/// page opened, and nothing else may be asked for this way.
+const SPONSOR_URL: &str = "https://afdian.com/a/Glossy";
+
+#[tauri::command]
+fn open_project(sponsor: bool) -> Result<(), String> {
+    let url = if sponsor {
+        SPONSOR_URL
+    } else {
+        "https://github.com/SpencerZXWu/Glossy"
+    };
+    platform::desktop::open_url(url)
+}
+
 const RELEASES_PAGE: &str = "https://github.com/SpencerZXWu/Glossy/releases/latest";
 
 /// Opens the releases page in the browser, for a build that cannot update
@@ -711,6 +681,9 @@ fn set_service(
     let service = Service::from_id(&id)
         .ok_or_else(|| format!("`{id}` is not a translation service this build offers."))?;
     let mut settings = state.settings();
+    if !settings.credentials_filled(service) {
+        return Err("Configure the service first.".into());
+    }
     if settings.service() == service {
         return Ok(settings);
     }
@@ -1011,10 +984,14 @@ pub fn run() {
             log_copy,
             log_export,
             log_clear,
+            dev_remaining,
+            dev_session,
             dev_stats,
+            open_project,
             open_releases_page,
             translate_text,
             word_details,
+            cloud_choices,
             cloud_status,
             show_popup,
             popup_present,
@@ -1069,8 +1046,6 @@ pub fn run() {
             ocr::ocr_region,
             ocr::ocr_start,
             ocr::ocr_start_from_card,
-            developer_unlock,
-            developer_lock,
             subtitle_edit_apply,
             subtitle_edit_cancel,
             subtitle_edit_start,

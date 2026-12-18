@@ -41,7 +41,7 @@ translation under the cursor.
   the card, or the button under its translation side — so a message being typed or a
   draft is translated without retyping it.
 
-  <div align="center">:heart: Like Glossy? Buy the developer a cup of coffee on <a href="https://afdian.com/a/Glossy" target="_blank">Afdian</a></div>   
+  <div align="center">:heart: Like Glossy? Buy the developer a cup of coffee on <a href="https://afdian.com/a/Glossy" target="_blank">Afdian</a></div>
 
 ## Install
 
@@ -123,7 +123,7 @@ Both shapes of card — the word card and the translation-only one — carry tha
 grey under the language row, and the grey text can be edited. Click it, correct what
 Glossy was handed — a selection that came out wrong, a word that was meant to be a
 different one — and the confirmation key, or simply clicking away, translates the corrected
-text instead. The key is **Ctrl+Enter** unless another one is recorded under **General** in the
+text instead. Press **Enter** to translate or **Shift+Enter** for a new line. Change the confirmation key under **Shortcuts** in the
 settings window. Nothing is sent while the caret is still in the field, and
 text left empty or unchanged costs nothing. Esc puts the translated text back without
 closing the card.
@@ -266,11 +266,11 @@ this machine straight to the service — the app's server is not in the path at 
 
 | Provider | Cost | Notes |
 | --- | --- | --- |
-| `cloud-baidu` | nothing to fill in | **Baidu Translate**: a server deployed from [`server/`](./server/README.md) does the translating with the project's own account, named `vendor: "baidu"` on the wire. The app only sends the text plus an install id, the credentials stay on the server, and it works from mainland China. The daily allowance is counted per device, per address and in total, and the settings window shows what is left of it; running your own deployment is a one-line change of the address inside the build. |
+| `cloud-baidu` | nothing to fill in | **Baidu Translate**: a server deployed from [`server/`](./server/README.md) does the translating with the project's own account, named `vendor: "baidu"` on the wire. The app only sends the text plus an install id, the credentials stay on the server, and it works from mainland China. The daily allowance is counted per device, per address and in total; running your own deployment is a one-line change of the address inside the build. |
 | `cloud-youdao` | nothing to fill in | **Youdao Translate** — the same server, asked to translate with 有道智云 (`vendor: "youdao"` on the wire). Nothing to fill in either, and the same fallback when Youdao cannot answer. |
 | `google` | free, no key | Public `translate.googleapis.com` endpoint. Blocked on some networks, including much of mainland China. Always queried with the `dict-chrome-ex` client id; the throttled `gtx` id is only used as a fallback. |
 | `api-baidu` | your own Baidu quota | **Baidu's own API**, `fanyi-api.baidu.com/api/trans/vip/translate`, signed on this machine with the APP ID and key you filled in. The request is signed as `md5(appid + text + salt + key)` and sent from here, so Glossy's relay never sees the text or the key. The quota is the one your Baidu account has (50k characters a month unverified, 1M personal-verified, 2M business-verified, QPS limited to 1 / 10 / 100), and a standard account is offered the same 23 languages as `cloud-baidu`. A missing key, a wrong APP ID, a rate limit and an empty quota come back as HTTP 200 with an `error_code`, and each is turned into a line that says what to check. |
-| `api-openai` | your own account | **Any endpoint that speaks the OpenAI chat completions protocol** — OpenAI, DeepSeek, Zhipu, a model server on this machine. The address (`…/v1`), the key and the model are the settings; `/chat/completions` is appended to the address. The model is asked for a JSON object with the translation in it and, for a single word, the phonetics, meanings and an example sentence, so a word card comes back complete from one request. Every language Glossy offers is offered here, because a model is not limited by a vendor's table. |
+| `api-openai` | your own account | **Any endpoint that speaks the OpenAI chat completions protocol** — OpenAI, DeepSeek, Zhipu, a model server on this machine. The address (`…/v1`), key and model are configured separately. Glossy appends `/chat/completions` to the address. Optional JSON parameters such as `{"temperature":0.3,"max_tokens":1024}` go into the request body. Set `{"temperature":null}` to omit the default temperature. The model is asked for a JSON object with the translation in it and, for a single word, the phonetics, meanings and an example sentence, so a word card comes back complete from one request. Every language Glossy offers is offered here, because a model is not limited by a vendor's table. |
 | `offline` | 244 MB, downloaded once | **OPUS-MT on this machine.** `opus-mt-en-zh` (Helsinki-NLP, Apache-2.0, int8) and `opus-mt-zh-en` (Helsinki-NLP, CC-BY-4.0, int8) run through the same ONNX Runtime the recogniser uses, so the text never leaves the computer and there is no allowance to count. Chinese and English both ways and nothing else, which is what the two models were trained for. The two directions are downloaded **one at a time** on the **Resources** page — each is about 114 MB and is a whole translator on its own, so one way round never waits for the other — and until it is there, choosing this entry answers with an error that says so. A sentence takes a second or so, which is the price of not asking anybody. |
 
 The two entries of your own are not in the dropdown until they work: filling the fields
@@ -438,14 +438,7 @@ RapidOCR, and they are named with their source, their licence and their SHA-256 
 
 ### Subtitles (in development)
 
-The **Subtitles** page is the second thing Glossy does without a shortcut, and the first
-thing it does that keeps looking at the screen by itself — which is why it is hidden until
-**developer mode** is turned on, on the **Updates** page. Type the key into *Key* and press
-**Turn on**; the page appears in the sidebar with a *Developer* mark, and **Turn off** on
-the same page puts it away again, closing the page with it. The key is compared inside the
-app rather than in the window, and the switch is one line in `settings.json`
-(`developerMode`). With it off, nothing about Glossy is different from the release before
-this one.
+Unlock **Developer mode** in **About** with the deployment’s administrator token. Subtitles, diagnostics, logs and service reports require an active session. Exiting this mode or quitting Glossy locks it again. Five cumulative incorrect entries disable the entry point for the local profile. Network errors do not count.
 
 On the page, pick what the subtitles are written in and what they are read in, and the one
 recognition language the region is read with. That last list holds the packs that are
@@ -762,7 +755,7 @@ none of them is covered by the automated tests.
 | 20 | Clear the `Ctrl+Alt+Q` field, restart, then set it again to a combination another program already owns | No shortcut is registered while the field is empty and the other two keep working; the refused one is reported under its own field and leaves the others alone |
 | 21 | Press `Ctrl+Alt+Q`, drag a rectangle over a paragraph, then repeat and cancel with `Esc` | The recognised text is translated in the popup in the first case; the second makes no request and charges nothing |
 | 22 | Translate a `.md` file with a code fence and a `.srt` file, cancel a run halfway, then run it again and save | Headings and code are untouched and the timings still line up; the cancel says how far it got and saves nothing; the saved file is `<name>.<target>.md` in the folder named on the page — the Desktop unless another one was picked — and the original is unchanged |
-| 23 | Select a short text, edit the grey original, press `Ctrl+Enter`, then press `Esc` while editing | The corrected text is translated and the card shows it — the card's own Ctrl+Enter is let go of while the caret is in the field, so the key translates instead of writing the translation back over the text behind; `Esc` in the field puts the translated text back without closing the card |
+| 23 | Select a short text, edit the grey original, press `Enter`, then press `Esc` while editing | The corrected text is translated and the card shows it — the card's own Ctrl+Enter is let go of while the caret is in the field, so the key translates instead of writing the translation back over the text behind; `Esc` in the field puts the translated text back without closing the card |
 | 24 | Translate a `.pdf` with text and a `.docx` with a bold word, a table, a picture and a header, then save both | The PDF says how many paragraphs it found and the saved file is `<name>.<target>.txt`; the `.docx` opens in Word with its styles, table, picture and header as they were and the body text translated; a scanned PDF and an old `.doc` are refused with a message and spend nothing |
 | 25 | Drag a `.txt` file onto the box on the document page, then drag a picture onto it | The page reports the pieces and the characters it would translate without a request in the first case; the second is refused with a message, and nothing is sent |
 | 26 | Pick a source language on the document page, press `⇄`, put the source back on *detect it* and press `⇄` again | The two lists trade places the first time; with the source back on *detect it* the swap does nothing at all |
@@ -1006,7 +999,7 @@ Windows 11 x64；需要 WebView2，当前的 Windows 版本已自带。同一发
 
 单词卡片会显示音标、各词性及其释义、一个简单例句，并在同一张卡片里补上这个词的词形变化、意思相近的词、它被选中时所在的句子及该句译文，以及原文与译文下方各一个复制按钮和一个朗读按钮。句子或段落直接显示译文，原文在译文上方（最多四行），段落较长时下方还有逐句对照。
 
-两种卡片——单词卡和只有译文的卡片——都会在语言栏下方用灰色显示原文，并且这段灰色文字可以直接编辑。点击它，改掉 Glossy 拿到的那段文字（选区取错了、想翻的其实是另一个词），然后按**确认键**或直接点开别处，就会翻译改过的文字。确认键默认是 Ctrl+Enter，可以在**常规**页改成别的。光标还在字段里时不会发出任何请求；文本为空或没有改动也不会有任何消耗。按 `Esc` 会把译文对应的那段原文放回去，并且不会关闭卡片。
+两种卡片——单词卡和只有译文的卡片——都会在语言栏下方用灰色显示原文，并且这段灰色文字可以直接编辑。点击它，改掉 Glossy 拿到的那段文字（选区取错了、想翻的其实是另一个词），然后按**确认键**或直接点开别处，就会翻译改过的文字。默认按 Enter 翻译，Shift+Enter 换行。可以在**快捷键**页更改确认键。光标还在字段里时不会发出任何请求；文本为空或没有改动也不会有任何消耗。按 `Esc` 会把译文对应的那段原文放回去，并且不会关闭卡片。
 
 有三个组合键向 Windows 注册，每个都在任何程序里有效——代价是 Glossy 持有它期间，其他程序收不到这个组合：**Ctrl+Alt+C** 翻译剪贴板内容（而不是选区），**Ctrl+Alt+G** 把本窗口切到最前，**Ctrl+Alt+Q** 读取你在屏幕上框选区域内的文字（见下文*读取屏幕*）——同一件事也可以在屏幕上那张卡片里按**相机**按钮来完成，不用键盘。与手动选区不同，快捷键按下即翻译——不需要点击图标——并显示在当前卡片中；已经有固定卡片时就翻译进那张固定卡片。三个都在**快捷键**页录制，字段留空就等于关掉这一个。凡是与某个快捷键做同一件事的按钮，都会在自己的悬停提示里写上那个组合——卡片上的相机按钮和设置按钮、以及本窗口里的截图按钮——而且总是显示最新的那个，因为提示是按已录制的内容现写的。窗口自己的确认键（在**常规**页，就在那三个注册过的快捷键旁边）正好相反：它只存在于本窗口的文本框里——屏幕上那张卡片的灰色原文也认同一个组合——永远不会影响别的程序。屏幕上那张卡片的 Ctrl+Enter 又是另一回事——就是下文的写回——它同样不是一个「设置」：卡片在屏幕上时才向 Windows 注册，卡片一关立刻交还，因为 Ctrl+Enter 正是许多程序用来发送消息的键。
 
@@ -1076,11 +1069,11 @@ Windows 11 x64；需要 WebView2，当前的 Windows 版本已自带。同一发
 
 | 翻译渠道 | 费用 | 说明 |
 | --- | --- | --- |
-| `cloud-baidu` | 无需填写 | **百度翻译**：由后端服务器（[`server/`](./server/README.md)）用本项目自己的账号完成翻译，在请求里名为 `vendor: "baidu"`。应用只发送文本和一个安装 id，凭据留在服务器上，中国大陆可直接访问。每日额度按设备、按地址以及总量分别统计，设置窗口里会显示当天还剩多少；想换成自己的部署，只要改构建里的那一行地址即可。 |
+| `cloud-baidu` | 无需填写 | **百度翻译**：由后端服务器（[`server/`](./server/README.md)）用本项目自己的账号完成翻译，在请求里名为 `vendor: "baidu"`。应用只发送文本和一个安装 id，凭据留在服务器上，中国大陆可直接访问。每日额度按设备、按地址以及总量分别统计；想换成自己的部署，只要改构建里的那一行地址即可。 |
 | `cloud-youdao` | 无需填写 | **有道翻译**：同一台服务器，只是指定用有道智云来译（`vendor: "youdao"`）。同样无需填写，有道答不上来时同样会自动改用别的上游。 |
 | `google` | 免费，无需密钥 | 公开的 `translate.googleapis.com` 接口。在部分网络中被屏蔽，包括中国大陆的大部分地区。始终以 `dict-chrome-ex` 客户端 id 查询；被限流的 `gtx` id 只作为后备。 |
 | `api-baidu` | 你百度账号自己的额度 | **百度自家的接口** `fanyi-api.baidu.com/api/trans/vip/translate`，在本机用你填的 APP ID 和密钥签名。签名方式是 `md5(appid + 原文 + salt + 密钥)`，请求从本机发出，Glossy 的中转服务器既看不到原文也看不到密钥。额度就是你百度账号的那份（未认证每月 50k 字符，个人认证 1M，企业认证 2M，QPS 限制 1 / 10 / 100），普通账号与 `cloud-baidu` 一样提供那 23 种语言。密钥不对、APP ID 不对、被限流、额度用尽这几种情况百度都以 HTTP 200 加 `error_code` 返回，每一种都会被翻译成一行说明该检查什么。 |
-| `api-openai` | 你自己账号的费用 | **任何兼容 OpenAI chat completions 协议的服务**——OpenAI、DeepSeek、智谱，或你本机的模型服务。地址（填到 `…/v1`）、密钥和模型就是全部设置，请求会发往「地址 + `/chat/completions`」。模型被要求只回一个 JSON 对象，其中包含译文；如果选中的是单个单词，还要给出音标、释义和例句，所以一张单词卡一次请求就能凑齐。这里提供 Glossy 支持的全部语言，因为模型不受某家厂商的语言表限制。 |
+| `api-openai` | 你自己账号的费用 | **任何兼容 OpenAI chat completions 协议的服务**——OpenAI、DeepSeek、智谱，或你本机的模型服务。地址（填到 `…/v1`）、密钥和模型填好后，还可用 JSON 设置额外请求参数，如 `{"temperature":0.3,"max_tokens":1024}`。用 `{"temperature":null}` 可省略默认温度。请求会发往「地址 + `/chat/completions`」。模型被要求只回一个 JSON 对象，其中包含译文；如果选中的是单个单词，还要给出音标、释义和例句，所以一张单词卡一次请求就能凑齐。这里提供 Glossy 支持的全部语言，因为模型不受某家厂商的语言表限制。 |
 | `offline` | 约 244 MB，只需下载一次 | **本机的 OPUS-MT**：`opus-mt-en-zh`（Helsinki-NLP，Apache-2.0，int8）与 `opus-mt-zh-en`（Helsinki-NLP，CC-BY-4.0，int8）跑在识别引擎已经在用的同一个 ONNX Runtime 上，所以文本永远不离开这台电脑，也没有额度可算。只支持中英互译，因为这正是这两个模型训练的方向。两个方向在**资源**页**各下各的**：每个约 114 MB，本身就是一台完整的翻译器，所以选一个方向不用等另一个下完；还没下载就选它，翻译会直接报错说明原因。一句话大约一秒左右，这就是「不问任何人」的代价。 |
 
 自填的两个渠道在能用之前不会出现在下拉框里：在「常规」页把字段填好，它就进入列表；把字段清空，它又离开列表——一个只能报错的渠道，比一个根本不提供的渠道更糟。这条规则在边界两侧各写了一遍（窗口负责不显示，后端把点名了未填渠道的设置文件读成 `cloud-baidu`），所以列表里显示的和真正去翻译的永远不会是两回事。
@@ -1134,7 +1127,7 @@ Google 接口。
 
 ### 字幕翻译（开发中）
 
-**字幕翻译**页是 Glossy 第二个不用快捷键的功能，也是第一个会自己一直盯着屏幕看的功能——正因为如此，它要先在**更新**页里打开**开发者模式**才出现。在「密钥」里输入密钥并按**打开**，菜单里就会出现带「开发者」角标的这一页；同一页的**关闭**会把它收起来，页面也会一起关掉。密钥是在应用进程里比对的，窗口拿不到它；这个开关在 `settings.json` 里就是一行 `developerMode`。关着的时候，Glossy 的行为和上一个版本一模一样。
+在**关于与更新**使用服务端管理员密钥在线解锁**开发者模式**，即可使用字幕翻译、诊断、日志和服务报告。退出开发者模式或彻底退出 Glossy 后需重新验证。累计输错五次后，此客户端的本地用户配置将关闭入口。网络错误不计次。
 
 在这一页上选好字幕的原文语言、译文语言，以及识别这块区域所用的**一个**识别语言。最后那个列表里只有已经下载到本机的语言包，因为识别是每秒都在跑的：用一个识别器读这块区域的代价，只有用所有勾选语言读的几分之一，而字幕永远只用一种语言书写。然后按**框选区域并开始**，依次框两个矩形：字幕所在的区域，以及译文要画在哪里。中途按 `Esc` 或点右键都能取消。
 
@@ -1323,7 +1316,7 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<the password you chose>'
 | 20 | 清空 `Ctrl+Alt+Q` 字段后重启，再重新录制一个已被其它程序占用的组合 | 字段为空时不会注册任何快捷键，另外两个照常可用；被拒绝的那个只在它自己的字段下报告，不影响另外两个 |
 | 21 | 按 `Ctrl+Alt+Q` 框选一段文字，然后再按一次并用 `Esc` 取消 | 第一种情况下识别出的文字在弹窗里翻译；第二种情况下不发出任何请求，也不扣额度 |
 | 22 | 翻译一个含代码块的 `.md` 文件和一个 `.srt` 文件，中途取消一次，再重新跑一次并保存 | 标题与代码原样保留，时间轴依然对得上；取消会说明翻到哪里，且什么都不保存；保存下来的是页面所示文件夹（默认桌面）里的 `<文件名>.<目标语言>.md`，原文件不变 |
-| 23 | 选中一段较短的文字，编辑灰色原文后按 `Ctrl+Enter`，然后在编辑状态下按 `Esc` | 改过的文字会被翻译，卡片显示新译文——光标在字段里时卡片会先让出自己那个 `Ctrl+Enter`，所以这个键是去翻译，而不是把译文替换回后面的程序；字段里按 `Esc` 会把译文对应的原文放回去，且不关闭卡片 |
+| 23 | 选中一段较短的文字，编辑灰色原文后按 `Enter`，然后在编辑状态下按 `Esc` | 改过的文字会被翻译，卡片显示新译文——光标在字段里时卡片会先让出自己那个 `Ctrl+Enter`，所以这个键是去翻译，而不是把译文替换回后面的程序；字段里按 `Esc` 会把译文对应的原文放回去，且不关闭卡片 |
 | 24 | 翻译一个含文字的 `.pdf`，以及一个含加粗词、表格、图片和页眉的 `.docx`，然后都保存 | PDF 会告诉你找到多少段落，保存下来的是 `<文件名>.<目标语言>.txt`；`.docx` 能在 Word 里打开，样式、表格、图片和页眉都和原来一样，正文已翻译；扫描版 PDF 和旧的 `.doc` 会被拒绝并给出说明，不扣任何额度 |
 | 25 | 把一个 `.txt` 文件拖到文档页的方框上，再把一张图片拖上去 | 第一种情况页面在不发请求的情况下报出将翻译的段数和字符数；第二种被拒绝并给出说明，什么也不会发出去 |
 | 26 | 在文档页选一个源语言，按 `⇄`，把源语言改回*自动检测*后再按一次 `⇄` | 第一次两个列表互换；源语言回到*自动检测*时，交换什么都不做 |
@@ -1351,7 +1344,7 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<the password you chose>'
 | 48 | 把鼠标停在卡片里的相机按钮、它旁边的设置按钮，以及本窗口里的截图按钮上；然后录制一个新的截图快捷键再各停一次；最后清空那个字段再停一次 | 每个提示都同时写出功能名和做同一件事的组合键；组合键就是刚录制的那个；字段被清空后提示里就不再带组合键；「翻译」页那张卡片里的标记与悬浮卡片里的标记一样大，而不是图片文件的原始大小 |
 | 49 | 把识别语言挨个勾上（日文、繁体中文、拉丁文、西里尔文、韩文），每一次都对写有那种文字的图截一张；然后只勾「中文与英文」再截同一张日文图 | 勾上几种就同时用几种：日文图在勾了日语时读出假名和汉字，只勾中文与英文时假名全丢、只剩猜出来的汉字——所以语言要自己勾；另外每多勾一种，截图识别只慢约 0.3 秒 |
 | 50 | 在别的程序里复制一段文字，然后从托盘菜单点**翻译剪贴板**；再把剪贴板清空点一次；最后录制一个新的截图快捷键再打开一次菜单 | 卡片在指针处翻译刚复制的文字；剪贴板为空时卡片说明没有可翻译的文字，而不是点了没反应；**截图翻译**那一行显示的是刚录制的快捷键，不需要重启 |
-| 51 | 在「更新」页先输入错误的密钥，再输入正确的，然后关掉开发者模式 | 错误的密钥被拒绝并给出说明，什么都不改；正确的密钥会让侧栏出现带「开发者」角标的**字幕翻译**，输入框被清空；关掉之后这一项消失，当时开着的页面也会一起关掉，其它设置不受影响 |
+| 51 | 在隔离测试环境模拟验证成功、拒绝和超时 | 验证成功后显示开发者功能，退出后隐藏。超时不计次，累计五次明确拒绝后重启也不显示入口 |
 | 52 | 在字幕翻译开着时，框选出字幕所在的区域和译文要画的位置，然后放一段视频看，最后在页面里停止它 | 松开第二个矩形后识别立即开始：译文一行一行跟着字幕更新，两个虚线框都出现在框选的位置上，那个窗口既不遮挡也不吃掉它下面的任何操作，设置窗口留在原地；按**停止**会结束识别并把那行字从屏幕上撤掉 |
 | 53 | 开始一次字幕识别，在框选过程中分别按 `Esc`、点右键，再让遮罩放满 30 秒 | 三种情况都不会真的开始识别，设置窗口还在原地，什么都不会翻译、也不会扣额度 |
 | 54 | 识别进行中时，从托盘菜单点「调整字幕框」，把两个框都拖到别处，拖其中一个的角改大小，然后按 `Esc`，再打开一次菜单 | 画面上两个框都显示很淡的虚线，而且不吃点击；编辑器把两个框显示在当前位置，拖中间能移动、拖角能改大小，`Esc` 退出后它们保持原样，识别照常继续；再进一次并点「就用这两个框」才真正生效：下一行从新的区域读取、画在新的位置，识别不会中断 |
@@ -1506,16 +1499,14 @@ release/
 
 [MIT](./LICENSE) © 2026 Spencer Wu
 
-
-
 <a id="download_cn"></a>
 # 下载
-[下载最新exe](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64-setup.exe)
-[下载最新msi](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_en-US.msi)
-[下载最新zip](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_portable.zip)
+[下载最新exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64-setup.exe)
+[下载最新msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_en-US.msi)
+[下载最新zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_portable.zip)
 
 <a id="download_en"></a>
 # Download
-[download latest exe](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64-setup.exe)
-[download latest msi](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_en-US.msi)
-[download latest zip](https://github.com/SpencerZXWu/Glossy/releases/download/v2.4.1/Glossy_2.4.1_x64_portable.zip)
+[download latest exe](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64-setup.exe)
+[download latest msi](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_en-US.msi)
+[download latest zip](https://github.com/SpencerZXWu/Glossy/releases/download/v3.0.0/Glossy_3.0.0_x64_portable.zip)

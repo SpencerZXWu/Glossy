@@ -125,8 +125,7 @@ pub struct Request<'a> {
     pub source: &'a str,
     pub target: &'a str,
     pub kind: Kind,
-    /// Which vendor the server should translate with — `baidu`, `youdao`, or
-    /// empty to let it walk its own list of backends.
+    /// Provider requested from the relay, or empty for automatic routing.
     pub vendor: &'a str,
 }
 
@@ -149,28 +148,118 @@ impl Request<'_> {
     }
 }
 
+// Only retry a broken TLS handshake to the original host. Never replay a
+// translation after a response, a read timeout, or an ambiguous write failure.
+async fn send_relay(call: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
+    let (client, request) = call.build_split();
+    let request = request?;
+    let Some(first) = request.try_clone() else {
+        return client.execute(request).await;
+    };
+    let started = std::time::Instant::now();
+    let error = match client.execute(first).await {
+        Ok(response) => return Ok(response),
+        Err(error) => error,
+    };
+    if !error.is_connect()
+        || error.url() != Some(request.url())
+        || !handshake_interrupted(&super::describe(&error))
+    {
+        return Err(error);
+    }
+    let delay = Duration::from_millis(600);
+    if started.elapsed() + delay >= super::REQUEST_TIMEOUT {
+        return Err(error);
+    }
+    note!("glossy: TLS handshake interrupted, retrying relay connection once");
+    tokio::time::sleep(delay).await;
+    let mut retry = request;
+    let Some(left) = super::REQUEST_TIMEOUT.checked_sub(started.elapsed()) else {
+        return Err(error);
+    };
+    *retry.timeout_mut() = Some(left);
+    client.execute(retry).await
+}
+
+fn handshake_interrupted(message: &str) -> bool {
+    message.contains("unexpected EOF during handshake")
+}
+
+/// Both windows share a short-lived capability list. Older relays do not
+/// understand these vendors and would silently use their default provider.
+pub async fn choices(client: &reqwest::Client) -> Result<Vec<String>, String> {
+    use std::time::Instant;
+    static CACHE: tokio::sync::Mutex<Option<(Instant, Vec<String>)>> =
+        tokio::sync::Mutex::const_new(None);
+    let mut cache = CACHE.lock().await;
+    if let Some((at, list)) = cache.as_ref() {
+        if at.elapsed() < Duration::from_secs(600) {
+            return Ok(list.clone());
+        }
+    }
+    let endpoint = endpoint_of()?;
+    let response = client
+        .get(format!("{endpoint}/v1/services"))
+        .timeout(Duration::from_secs(4))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let list = if response.status() == reqwest::StatusCode::NOT_FOUND {
+        vec![]
+    } else {
+        #[derive(serde::Deserialize)]
+        struct Choices {
+            selectable: Vec<String>,
+        }
+        let data = response
+            .error_for_status()
+            .map_err(|e| e.to_string())?
+            .json::<Choices>()
+            .await
+            .map_err(|e| e.to_string())?;
+        data.selectable
+            .into_iter()
+            .filter(|id| matches!(id.as_str(), "tencent" | "llm"))
+            .collect()
+    };
+    *cache = Some((Instant::now(), list.clone()));
+    Ok(list)
+}
+
 pub async fn translate(
     client: &reqwest::Client,
     request: Request<'_>,
     install_id: &str,
 ) -> Result<TranslationResult, Failure> {
     let endpoint = endpoint_of().map_err(Failure::from)?;
+    if matches!(request.vendor, "llm" | "tencent")
+        && !choices(client)
+            .await
+            .map_err(Failure::from)?
+            .iter()
+            .any(|v| v == request.vendor)
+    {
+        return Err(Failure::from(
+            "此翻译服务暂未开放，请切换其他服务。".to_owned(),
+        ));
+    }
     let payload = request.payload(install_id);
 
-    let response = client
-        .post(format!("{endpoint}/v1/translate"))
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|error| {
-            Failure::coded(
-                format!(
-                    "Could not reach the Glossy translation server: {}",
-                    super::transport_failed(&error)
-                ),
-                RELAY_UNREACHABLE,
-            )
-        })?;
+    let response = send_relay(
+        client
+            .post(format!("{endpoint}/v1/translate"))
+            .json(&payload),
+    )
+    .await
+    .map_err(|error| {
+        Failure::coded(
+            format!(
+                "Could not reach the Glossy translation server: {}",
+                super::transport_failed(&error)
+            ),
+            RELAY_UNREACHABLE,
+        )
+    })?;
 
     let status = response.status();
     let body = response.text().await.map_err(|error| {
@@ -319,25 +408,26 @@ fn refused_with(data: &serde_json::Value, vendor: &str) -> Option<String> {
 fn answered_by<'a>(data: &'a serde_json::Value, vendor: &'a str) -> &'a str {
     data.get("vendor")
         .and_then(|value| value.as_str())
-        .filter(|name| matches!(*name, "baidu" | "youdao" | "tencent"))
+        .filter(|name| matches!(*name, "baidu" | "youdao" | "tencent" | "llm"))
         .unwrap_or(vendor)
 }
 
 /// Reads today's allowance for this installation.
 pub async fn quota(client: &reqwest::Client, install_id: &str) -> Result<Quota, String> {
     let endpoint = endpoint_of()?;
-    let response = client
-        .get(format!("{endpoint}/v1/quota"))
-        .query(&[("client", install_id)])
-        .send()
-        .await
-        .map_err(|error| {
-            format!(
-                "Could not reach the Glossy translation server at {endpoint} ({}). Check that the \
+    let response = send_relay(
+        client
+            .get(format!("{endpoint}/v1/quota"))
+            .query(&[("client", install_id)]),
+    )
+    .await
+    .map_err(|error| {
+        format!(
+            "Could not reach the Glossy translation server at {endpoint} ({}). Check that the \
                  service deployed from `server/` is still running.",
-                super::transport_failed(&error)
-            )
-        })?;
+            super::transport_failed(&error)
+        )
+    })?;
 
     let status = response.status();
     let body = response.text().await.map_err(|error| {
@@ -583,6 +673,21 @@ fn vendor_code(code: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_observed_tls_interruption_is_retryable() {
+        assert!(handshake_interrupted(
+            "client error (Connect): unexpected EOF during handshake"
+        ));
+        for error in [
+            "certificate expired",
+            "unexpected EOF while reading body",
+            "operation timed out",
+            "HTTP 429",
+        ] {
+            assert!(!handshake_interrupted(error));
+        }
+    }
 
     #[test]
     fn an_install_id_looks_the_way_the_server_asks_for_it() {

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.0.0] 钇 Yttrium - 2026-12-18
+
+- 重新整理设置和快捷键，简化截图识别、翻译服务与离线资源的操作。
+- 不再显示和定时查询每日余额。服务端计数规则保持不变。
+- 点击 Glossy 标志即可打开 GitHub。可从标题栏或关于页面前往爱发电。
+- 在「关于与更新」验证密钥后开启开发者模式，可复制诊断信息、使用字幕翻译或查看受口令保护的服务报告。
+- 对齐翻译弹窗的复制与朗读按钮，将替换移到底栏。改进划词监听恢复与英文 OCR 分词。
+- 自定义翻译服务支持 JSON 请求参数。文本翻译默认按 Enter 翻译，Shift+Enter 换行。
+
 ## [2.4.1] - 2026-12-15
 
 ### Fixed

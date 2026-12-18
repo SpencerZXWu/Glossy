@@ -136,6 +136,10 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
     const ocrPaused = setting("ENABLE_LEGACY_OCR") !== "1" || setting("OCR_PAUSED") === "1";
     const paused = setting("CLOUD_PAUSED") === "1";
     const missing = setting("REQUIRE_SHARED") === "1" && !store.probe && !store.shared;
+    if (route === "/v1/services") {
+      if (request.method !== "GET") return fail(405, "method_not_allowed", "只支持 GET。");
+      return json({ selectable: paused || missing ? [] : upstream.selectable || [] });
+    }
     if (route === "/v1/health") {
       if (request.method !== "GET") return fail(405, "method_not_allowed", "只支持 GET。");
       return json({
@@ -446,6 +450,9 @@ export function createHandler({ store, ocrStore, upstream, config, now = () => D
     const stopped = stoppedFor(payload);
     if (stopped) return stopped;
 
+    if ((vendor === "tencent" || vendor === "llm") && !upstream.selectable?.includes(vendor)) {
+      return fail(503, "not_configured", "此翻译服务暂未开放，请切换其他服务。");
+    }
     if (!text.trim()) return fail(400, "invalid_request", "没有要翻译的内容。");
     if (!CLIENT_ID.test(clientId)) return fail(400, "invalid_request", "缺少或非法的客户端标识。");
     if (!upstream.isLanguageTag(to) || !upstream.isLanguageTag(from)) {

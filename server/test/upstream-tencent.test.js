@@ -1,10 +1,4 @@
-/**
- * Whether Tencent's machine translation is in the chain at all.
- *
- * It is the operator's own account and it is not one of the services an App can
- * pick, so the two things worth pinning down are that it stays out of the chain
- * unless a deployment asks for it, and that asking for it by name does nothing.
- */
+/** Legacy fallback and opt-in manual cloud routing. */
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -40,6 +34,27 @@ test("it is the last engine in the chain, and only when it is on", () => {
   assert.equal(upstreamConfigured({ ...KEYS, TENCENT_MT: "1" }), true);
 });
 
-test("an App cannot name it as the engine it wants", () => {
+test("Tencent stays outside the automatic vendor preferences", () => {
   assert.equal(VENDORS.includes("tencent"), false);
+});
+
+test("manual engines are isolated from the normal fallback chain", async t => {
+  const config = { ...KEYS, TENCENT_MT: "1", LLM_API_KEY: "fake", CLOUD_CHOICES: "tencent,llm" };
+  assert.deepEqual(createUpstream({ CLOUD_CHOICES: "tencent,llm" }).selectable, []);
+  const relay = createUpstream(config);
+  assert.deepEqual(relay.selectable, ["llm", "tencent"]);
+  const urls = [];
+  t.mock.method(globalThis, "fetch", async url => {
+    urls.push(String(url));
+    return new Response("{}", { status: 503 });
+  });
+  const input = { text: "Hello", from: "en", to: "zh-CN" };
+  assert.equal((await relay.translate(input)).code, "not_configured");
+  assert.equal(urls.length, 0);
+  for (const vendor of ["tencent", "llm"]) {
+    assert.equal((await relay.translate({ ...input, vendor })).vendor, vendor);
+  }
+  assert.equal(urls.length, 2);
+  assert.match(urls[0], /tencentcloudapi/);
+  assert.match(urls[1], /bigmodel/);
 });

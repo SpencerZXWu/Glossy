@@ -6,131 +6,128 @@
     <title>Glossy</title>
     <link rel="stylesheet" href="styles/tokens.css" />
     <link rel="stylesheet" href="styles/app.css" />
+    <link rel="stylesheet" href="styles/motion.css" />
+    <link rel="stylesheet" href="styles/select.css" />
     <script src="js/theme.js"></script>
   </head>
   <body>
     <div class="shell">
       <header class="topbar">
         <div class="brand">
-          <img class="logo" src="images/logo.png" alt="" aria-hidden="true" />
-          <div class="brand-text">
-            <h1>Glossy</h1>
-            <p data-i18n="brand.tagline">Select text anywhere and translate it on the spot.</p>
-            <p class="hint" data-i18n="brand.trayHint">Closing this window keeps Glossy in the notification area. The tray icon is the only way back.</p>
-          </div>
+          <h1><button type="button" id="projectLink" data-i18n-title="brand.github" title="GitHub"><img class="logo" src="images/logo.png" alt="" />Glossy</button></h1>
+          <button type="button" id="sponsor" class="sponsor-link"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21 3.5 12a5.6 5.6 0 0 1 8.5-7.3A5.6 5.6 0 0 1 20.5 12Z"/></svg><span data-i18n="brand.sponsor">Sponsor</span></button>
         </div>
         <div class="topbar-tools">
+          <span class="hint" role="status" id="savedState"></span>
           <button type="button" class="status" id="status" data-tone="ok" role="switch" aria-checked="true" aria-label="Selection translation" data-i18n-aria-label="status.switch">
             <span class="dot" aria-hidden="true"></span>
-            <span id="statusText" data-i18n="status.listening">Listening</span>
+            <span id="statusText" data-i18n="status.listening">Selection on</span>
           </button>
         </div>
       </header>
 
       <nav class="sidebar" id="sidebar" aria-label="Sections" data-i18n-aria-label="nav.label">
-        <p class="nav-group" data-i18n="nav.group.features">Features</p>
+        <p class="nav-group" data-i18n="nav.group.features">Workspace</p>
         <button type="button" class="nav-item" data-page="translate" aria-current="page">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9M8.5 5v2c0 3.4-2 6.2-5 7.8" /><path d="M6 9.6c1.5 2.6 4 4.2 7 5" /><path d="M13 20l3.6-9 3.6 9M14.4 17.4h4.4" /></svg>
           <span data-i18n="nav.translate">Translate text</span>
         </button>
-        <button type="button" class="nav-item" data-page="document" disabled title="In development" data-i18n-title="nav.soon">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4" /><path d="M10 12.5h5M10 16h3.5" /></svg>
-          <span data-i18n="nav.document">Document translation</span>
-          <span class="nav-badge" data-i18n="nav.soon">In development</span>
-        </button>
         <button type="button" class="nav-item" data-page="ocr">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V5h3.5M20 8.5V5h-3.5M4 15.5V19h3.5M20 15.5V19h-3.5" /><path d="M7.5 12h9" /></svg>
-          <span data-i18n="nav.ocr">OCR translation</span>
+          <span data-i18n="nav.ocr">Screenshot</span>
         </button>
         <button type="button" class="nav-item" data-page="vocabulary">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.6 5.2 8.6 4.6 5.5 4.6v12.6c3.1 0 5.1.6 6.5 1.9 1.4-1.3 3.4-1.9 6.5-1.9V4.6c-3.1 0-5.1.6-6.5 1.9z" /><path d="M12 6.5v12.6" /><path d="M8 8.6h1.6M8 11.6h1.6M14.4 8.6H16M14.4 11.6H16" /></svg>
           <span data-i18n="nav.vocabulary">Wordbook</span>
         </button>
-        <!-- Subtitles are still being built, so the page is only on show when
-             developer mode has been turned on in the settings. -->
-        <button type="button" class="nav-item" data-page="subtitle" hidden>
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11.5H4z" /><path d="M7 10h4M7 13.2h6.5M17 10h.01" /></svg>
-          <span data-i18n="nav.subtitle">Subtitles</span>
-          <span class="nav-badge" data-i18n="nav.developer">Developer</span>
+        <button type="button" class="nav-item" data-page="history">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+          <span data-i18n="nav.history">History</span>
         </button>
         <p class="nav-group" data-i18n="nav.group.settings">Settings</p>
         <button type="button" class="nav-item" data-page="general">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h7.5M17 7.5h3M4 16.5h4M13 16.5h7" /><circle cx="14.2" cy="7.5" r="2.2" /><circle cx="10.2" cy="16.5" r="2.2" /></svg>
           <span data-i18n="nav.general">General</span>
         </button>
-        <button type="button" class="nav-item" data-page="resources">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v3.5A1.5 1.5 0 005.5 19h13a1.5 1.5 0 001.5-1.5V14" /><path d="M12 4v9.5" /><path d="M8.6 10.2l3.4 3.3 3.4-3.3" /></svg>
-          <span data-i18n="nav.resources">Resources</span>
+        <button type="button" class="nav-item" data-page="shortcuts">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg>
+          <span data-i18n="nav.shortcuts">Shortcuts</span>
         </button>
         <button type="button" class="nav-item" data-page="language">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17" /><path d="M12 3.5c2.3 2.5 3.5 5.4 3.5 8.5s-1.2 6-3.5 8.5c-2.3-2.5-3.5-5.4-3.5-8.5S9.7 6 12 3.5z" /></svg>
-          <span data-i18n="nav.language">Language</span>
+          <span data-i18n="nav.language">Translation</span>
+        </button>
+        <button type="button" class="nav-item" data-page="reading">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6c-1.6-1.4-3.9-2-7.5-2v13c3.6 0 5.9.6 7.5 2 1.6-1.4 3.9-2 7.5-2v-13c-3.6 0-5.9.6-7.5 2z" /><path d="M12 6.6v13" /></svg>
+          <span data-i18n="nav.reading">Reading aids</span>
         </button>
         <button type="button" class="nav-item" data-page="appearance">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 100 17c1.3 0 2-.8 2-1.7 0-1.7-1.7-1.7-1.7-3.1 0-1.2.9-2.1 2.2-2.1h1.6c1.9 0 3.1-1.3 3.1-3.1A8.3 8.3 0 0012 3.5z" /><circle cx="8.6" cy="10.2" r="1" /><circle cx="12" cy="7.6" r="1" /><circle cx="15.4" cy="9.6" r="1" /></svg>
           <span data-i18n="nav.appearance">Appearance</span>
         </button>
-        <button type="button" class="nav-item" data-page="reading">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.6c-1.6-1.4-3.9-2-7.5-2v13c3.6 0 5.9.6 7.5 2 1.6-1.4 3.9-2 7.5-2v-13c-3.6 0-5.9.6-7.5 2z" /><path d="M12 6.6v13" /></svg>
-          <span data-i18n="nav.reading">Reading</span>
-        </button>
-        <button type="button" class="nav-item" data-page="units">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="2" /><path d="M7 8v3M11 8v4M15 8v3M19 8v4" /></svg>
-          <span data-i18n="nav.units">Units</span>
-        </button>
-        <button type="button" class="nav-item" data-page="history">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
-          <span data-i18n="nav.history">History</span>
+        <p class="nav-group" data-i18n="nav.group.system">Manage</p>
+        <button type="button" class="nav-item" data-page="resources">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v3.5A1.5 1.5 0 005.5 19h13a1.5 1.5 0 001.5-1.5V14" /><path d="M12 4v9.5" /><path d="M8.6 10.2l3.4 3.3 3.4-3.3" /></svg>
+          <span data-i18n="nav.resources">Downloads</span>
         </button>
         <button type="button" class="nav-item" data-page="backup">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2 2 0 016 5.5h3l2 2.5h7a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2z" /></svg>
-          <span data-i18n="nav.backup">Files and logs</span>
-        </button>
-        <!-- What the deployment has served is the operator's own view: it names
-             installations and what each of them spent, so the page waits behind
-             developer mode the way the subtitles do. -->
-        <button type="button" class="nav-item" data-page="data" hidden>
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16" /><path d="M7 16.5V9.5M11.7 16.5V5.5M16.4 16.5v-4.5M20.5 16.5v-8" /></svg>
-          <span data-i18n="nav.data">Server report</span>
-          <span class="nav-badge" data-i18n="nav.developer">Developer</span>
+          <span data-i18n="nav.backup">Backup</span>
         </button>
         <button type="button" class="nav-item" data-page="updates">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 8v7M9 12.5l3 3 3-3" /></svg>
-          <span data-i18n="nav.updates">Updates</span>
+          <span data-i18n="nav.updates">About</span>
+        </button>
+        <p class="nav-group" data-i18n="nav.group.lab" id="devGroup" hidden>Developer tools</p>
+        <button type="button" class="nav-item" data-page="subtitle" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11.5H4z" /><path d="M7 10h4M7 13.2h6.5M17 10h.01" /></svg>
+          <span data-i18n="nav.subtitle">Subtitles</span>
+        </button>
+        <button type="button" class="nav-item" data-page="data" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5h16" /><path d="M7 16.5V9.5M11.7 16.5V5.5M16.4 16.5v-4.5M20.5 16.5v-8" /></svg>
+          <span data-i18n="nav.data">Reports</span>
         </button>
       </nav>
 
+      <div class="element-field" aria-hidden="true">
+        <div class="element-light"></div>
+      </div>
       <main>
         <section class="page" id="page-translate">
           <section class="panel">
             <div class="panel-head">
-              <h2 data-i18n="panel.demo">Translate</h2>
+              <h2 data-i18n="panel.demo">Translate text</h2>
               <label class="unit-toggle">
                 <input type="checkbox" id="demoUnits" class="switch" />
                 <span data-i18n="demo.units">Convert units</span>
               </label>
             </div>
-            <p class="hint" id="demoHint" data-i18n="demo.hint">
-              Type or paste a text, then select a word, a phrase or a sentence — or press
-              Translate — to see the result right here, in the same card as the popup.
-            </p>
+            <p class="hint" id="demoHint" data-i18n="demo.hint">Paste text to translate, or select a passage.</p>
             <textarea id="demoText" class="demo-input" rows="5" spellcheck="false" data-i18n-placeholder="demo.placeholder"></textarea>
-            <div class="field demo-channel">
-              <label for="demoService" data-i18n="field.service">Translation service</label>
-              <select id="demoService"></select>
+            <div class="editor-tools">
+              <div class="field demo-channel">
+                <label for="demoService" data-i18n="field.service">Translation service</label>
+                <select id="demoService"></select>
+              </div>
+              <div class="demo-actions">
+                <button type="button" id="demoRun" class="ghost" data-i18n="demo.run">Translate</button>
+                <button type="button" id="demoClear" class="ghost" data-i18n="demo.clear">Clear</button>
+                <button type="button" id="demoPopup" class="ghost" data-i18n="demo.button">Open in popup</button>
+              </div>
             </div>
-            <div class="demo-actions">
-              <button type="button" id="demoRun" class="ghost" data-i18n="demo.run">Translate</button>
-              <button type="button" id="demoClear" class="ghost" data-i18n="demo.clear">Clear</button>
-              <button type="button" id="demoPopup" class="ghost" data-i18n="demo.button">Show in floating popup</button>
-              <span class="hint" id="selectionHint" data-i18n="demo.nothing">Nothing selected yet.</span>
-            </div>
-            <p class="hint quota-line" id="cloudQuotaDemo"></p>
+            <p class="hint" id="selectionHint" role="status"></p>
             <div class="card" id="demoCard" hidden>
               <header class="bar">
                 <div class="grip">
                   <span class="headword" id="demoHeadword"></span>
                 </div>
+                <button class="icon-button" id="demoStar" type="button" hidden aria-pressed="false"></button>
+                <button class="icon-button" id="demoShot" type="button" data-i18n-title="popup.shot" data-i18n-aria-label="popup.shot">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+                </button>
+                <button class="icon-button" id="demoOpen" type="button" data-i18n-title="demo.button" data-i18n-aria-label="demo.button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 4h7v7M20 4 10 14M10 5H4v15h15v-6"/></svg>
+                </button>
               </header>
               <div class="langbar" id="demoLangbar" hidden>
                 <select class="lang-select" id="demoFrom" data-i18n-title="popup.sourceLang" title="Source language"></select>
@@ -149,36 +146,23 @@
         <section class="page" id="page-ocr" hidden>
           <section class="panel">
             <h2 data-i18n="panel.ocr">Screenshot translation</h2>
-            <p class="hint" data-i18n="ocr.panelHint">
-              Drag to select text. Recognition runs locally with no usage limit. Only translating through the shared cloud service uses your allowance.
-            </p>
+            <p class="hint" data-i18n="ocr.panelHint">Drag to select text, then copy or translate it. Press Esc or right-click to cancel.</p>
             <div class="demo-actions">
               <button type="button" id="ocrRun" class="ghost" data-i18n="ocr.run">Take a screenshot</button>
-              <span class="hint" data-i18n="ocr.shortcut">
-                The shortcut works in every program, without opening this window first.
-              </span>
+              <kbd id="ocrShortcut" hidden></kbd>
             </div>
             <h3 class="ocr-engine-title" data-i18n="ocr.engine.title">Text recognition on this machine</h3>
-            <p class="hint" data-i18n="ocr.engine.where">
-              The recognition engine and the other files Glossy needs are downloaded
-              and removed on the Resources page.
-            </p>
+            <p class="hint" data-i18n="ocr.engine.where">Images stay on your device. Download the engine and a language pack before first use.</p>
+            <div class="demo-actions"><button type="button" class="ghost" id="openResources" data-i18n="nav.resources">Downloads</button></div>
           </section>
         </section>
         <section class="page" id="page-subtitle" hidden>
           <section class="panel">
             <h2 data-i18n="panel.subtitle">Subtitles</h2>
-            <p class="hint" data-i18n="subtitle.panelHint">
-              Read a part of the screen again and again and draw its translation where you
-              want it. Pick the language the subtitles are written in and the one you read
-              them in, then pick two rectangles: the area the subtitles appear in, and the
-              place the translation is to be drawn. Every time what is read changes, the
-              translation follows. Nothing is uploaded: the picture is read on this
-              machine and only the text goes to the translator.
-            </p>
+            <p class="hint" data-i18n="subtitle.panelHint">Select the subtitles, then the translation area. Only text is sent for online translation.</p>
           </section>
           <section class="panel">
-            <h2 data-i18n="subtitle.setup">What is read, and what it is translated into</h2>
+            <h2 data-i18n="subtitle.setup">Languages and display</h2>
             <div class="field-row">
               <label for="subtitleSourceLang" data-i18n="subtitle.source">Language of the subtitles</label>
               <select id="subtitleSourceLang"></select>
@@ -195,11 +179,7 @@
               <label for="subtitleFontSize" data-i18n="subtitle.fontSize">Subtitle text size</label>
               <input id="subtitleFontSize" type="number" min="13" max="40" step="1" />
             </div>
-            <p class="hint" data-i18n="subtitle.packHint">
-              Only this one language reads the region, which is what keeps a reading down
-              to a fraction of a second; other languages can be checked on the Resources
-              page for screenshots without slowing this down.
-            </p>
+            <p class="hint" data-i18n="subtitle.packHint">Choose the language of the original subtitles.</p>
           </section>
           <section class="panel">
             <h2 data-i18n="subtitle.control">Reading</h2>
@@ -209,36 +189,18 @@
               <button type="button" id="subtitleAdjust" class="ghost" data-i18n="subtitle.adjust">Move the boxes</button>
               <span class="hint" id="subtitleState"></span>
             </div>
-            <p class="hint" data-i18n="subtitle.adjustHint">
-              Both boxes wear a faint dashed frame while a reading runs. This opens them over the
-              video to drag and resize — either the rectangle the subtitles are read from or the one
-              the translation is drawn in — and the reading follows the boxes it is left with.
-            </p>
-            <p class="hint" data-i18n="subtitle.how">
-              The window is drawn exactly where the second rectangle was picked and it
-              lets every click through, so a subtitle is never in the way of the video.
-              Come back to this page to stop the reading.
-            </p>
+            <p class="hint" data-i18n="subtitle.adjustHint">Drag either box to move it. Drag an edge or corner to resize.</p>
+            <p class="hint" data-i18n="subtitle.how">Click through the subtitles to interact with other apps. Adjust the boxes here or from the tray.</p>
           </section>
         </section>
         <section class="page" id="page-document" hidden>
           <section class="panel">
             <h2 data-i18n="panel.document">Document translation</h2>
-            <p class="hint" data-i18n="document.soon">
-              Document translation is still being built. Nothing is translated yet and
-              every request is refused until it is finished.
-            </p>
+            <p class="hint" data-i18n="document.soon">Document translation is still being built. Nothing is translated yet and every request is refused until it is finished.</p>
           </section>
           <section class="panel" id="documentPanel" hidden>
             <h2 data-i18n="panel.document">Document translation</h2>
-            <p class="hint" data-i18n="document.panelHint">
-              Translate a whole file at once — a plain text file, a Markdown file, a
-              subtitle file, a PDF or a Word document. Everything is translated in order
-              and the result is saved where you choose. Nothing else changes: a heading
-              stays a heading, code stays code, a subtitle keeps its timings, and a Word
-              document keeps its styles, its tables and its pictures. A PDF is read into
-              plain text, and a scanned one holds no text to read.
-            </p>
+            <p class="hint" data-i18n="document.panelHint">Choose a file and Glossy translates it whole: a plain text file, a Markdown file, a subtitle file, a PDF or a Word document. The result is saved into the folder you choose. Nothing else changes — a heading stays a heading, code stays code, a subtitle keeps its timings, and a Word document keeps its styles, its tables and its pictures. A PDF is read into plain text, and a scanned one holds no text to read.</p>
             <div class="dropzone" id="documentDrop">
               <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 16V4" />
@@ -246,9 +208,7 @@
                 <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
               </svg>
               <p class="dropzone-title" data-i18n="document.dropTitle">Drop a file here</p>
-              <p class="hint" data-i18n="document.dropTypes">
-                Plain text, Markdown, subtitles (.srt), PDF or Word (.docx)
-              </p>
+              <p class="hint" data-i18n="document.dropTypes">Plain text, Markdown, subtitles (.srt), PDF or Word (.docx)</p>
               <button type="button" id="documentPick" class="ghost" data-i18n="document.pick">Choose a file…</button>
               <input type="file" id="documentFile" accept=".txt,.text,.md,.markdown,.srt,.pdf,.docx" hidden />
             </div>
@@ -301,19 +261,19 @@
         </section>
         <section class="page" id="page-general" hidden>
           <section class="panel">
-            <h2 data-i18n="panel.general">General</h2>
+            <h2 data-i18n="panel.general">Translate selected text</h2>
             <label class="row master" for="enabled">
               <span class="row-text">
                 <strong data-i18n="master.title">Enable text selection translation</strong>
-                <span class="hint" data-i18n="master.hint">A selection shows the Glossy icon; click it to translate.</span>
+                <span class="hint" data-i18n="master.hint">Select text and click the icon to see its translation.</span>
               </span>
               <input type="checkbox" id="enabled" class="switch" />
             </label>
 
             <div class="options" id="options">
-              <label class="check"><input type="checkbox" id="triggerOnDrag" /><span data-i18n="option.drag">Translate when the mouse drags across text</span></label>
-              <label class="check"><input type="checkbox" id="triggerOnDoubleClick" /><span data-i18n="option.doubleClick">Translate a word on double click</span></label>
-              <label class="check"><input type="checkbox" id="restoreClipboard" /><span data-i18n="option.restoreClipboard">Put the clipboard back after reading a selection</span></label>
+              <label class="check"><input type="checkbox" id="triggerOnDrag" /><span data-i18n="option.drag">Show the icon after dragging to select</span></label>
+              <label class="check"><input type="checkbox" id="triggerOnDoubleClick" /><span data-i18n="option.doubleClick">Show the icon after double-clicking a word</span></label>
+              <label class="check"><input type="checkbox" id="restoreClipboard" /><span data-i18n="option.restoreClipboard">Restore the clipboard after reading a selection</span></label>
             </div>
 
             <div class="options" id="startup">
@@ -321,150 +281,11 @@
             </div>
 
             <div class="demo-actions">
-              <button type="button" id="guideAgain" class="ghost" data-i18n="guide.again">Watch the guide again</button>
+              <button type="button" id="guideAgain" class="ghost" data-i18n="guide.again">Open guide</button>
             </div>
           </section>
           <section class="panel">
-            <h2 data-i18n="panel.api">Your own API</h2>
-            <p class="hint" data-i18n="api.hint">
-              A service you already have an account with. Fill a pair in and it joins the list of
-              translation services, on the Language page and on the Translate page; leave it empty
-              and it is not offered at all. The keys are kept on this machine, encrypted for this
-              Windows login, and the text goes from here straight to the service.
-            </p>
-            <div class="grid">
-              <div class="field">
-                <label for="apiBaiduAppId" data-i18n="field.apiBaiduAppId">Baidu APP ID</label>
-                <input type="text" id="apiBaiduAppId" autocomplete="off" spellcheck="false" />
-              </div>
-              <div class="field">
-                <label for="apiBaiduKey" data-i18n="field.apiBaiduKey">Baidu key</label>
-                <input type="password" id="apiBaiduKey" autocomplete="off" spellcheck="false" />
-              </div>
-            </div>
-            <p class="hint" data-i18n="api.baiduHint">
-              Both halves come from the Baidu Translate developer console (通用文本翻译).
-            </p>
-            <div class="grid">
-              <div class="field">
-                <label for="apiChatEndpoint" data-i18n="field.apiChatEndpoint">API address</label>
-                <input type="text" id="apiChatEndpoint" autocomplete="off" spellcheck="false" />
-              </div>
-              <div class="field">
-                <label for="apiChatKey" data-i18n="field.apiChatKey">API key</label>
-                <input type="password" id="apiChatKey" autocomplete="off" spellcheck="false" />
-              </div>
-              <div class="field">
-                <label for="apiChatModel" data-i18n="field.apiChatModel">Model</label>
-                <input type="text" id="apiChatModel" autocomplete="off" spellcheck="false" />
-              </div>
-            </div>
-            <p class="hint" data-i18n="api.chatHint">
-              Any service that speaks the OpenAI chat completions protocol: OpenAI, DeepSeek, Zhipu,
-              a model server of your own. The address is what comes before /chat/completions.
-            </p>
-          </section>
-          <section class="panel">
-            <h2 data-i18n="panel.shortcuts">Shortcuts</h2>
-            <div class="field">
-              <label for="hotkey" data-i18n="field.hotkey.translate">Translate the selection</label>
-              <div class="recorder">
-                <input
-                  type="text"
-                  id="hotkey"
-                  readonly
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder="Ctrl+Alt+C"
-                  data-i18n-placeholder="hotkey.empty"
-                  aria-describedby="hotkeyHint"
-                />
-                <button type="button" class="ghost" id="hotkeyRecord" data-i18n="hotkey.record">Record</button>
-                <button type="button" class="ghost" id="hotkeyClear" data-i18n="hotkey.clear">Clear</button>
-              </div>
-            </div>
-            <p class="hint" id="hotkeyHint" data-i18n="hotkey.values">
-              Translate the clipboard content without selecting anything.
-            </p>
-            <div class="field">
-              <label for="hotkeySettings" data-i18n="field.hotkey.settings">Open this window</label>
-              <div class="recorder">
-                <input
-                  type="text"
-                  id="hotkeySettings"
-                  readonly
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder="Ctrl+Alt+G"
-                  data-i18n-placeholder="hotkey.empty"
-                  aria-describedby="hotkeySettingsHint"
-                />
-                <button type="button" class="ghost" id="hotkeySettingsRecord" data-i18n="hotkey.record">Record</button>
-                <button type="button" class="ghost" id="hotkeySettingsClear" data-i18n="hotkey.clear">Clear</button>
-              </div>
-            </div>
-            <p class="hint" id="hotkeySettingsHint" data-i18n="hotkey.values.settings">
-              Bring the Glossy window to the front from any program.
-            </p>
-            <div class="field">
-              <label for="hotkeyOcr" data-i18n="field.hotkey.ocr">Read the screen</label>
-              <div class="recorder">
-                <input
-                  type="text"
-                  id="hotkeyOcr"
-                  readonly
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder="Ctrl+Alt+Q"
-                  data-i18n-placeholder="hotkey.empty"
-                  aria-describedby="hotkeyOcrHint"
-                />
-                <button type="button" class="ghost" id="hotkeyOcrRecord" data-i18n="hotkey.record">Record</button>
-                <button type="button" class="ghost" id="hotkeyOcrClear" data-i18n="hotkey.clear">Clear</button>
-              </div>
-            </div>
-            <p class="hint" id="hotkeyOcrHint" data-i18n="hotkey.values.ocr">
-              Freeze the screen, then drag a rectangle over the text to read.
-            </p>
-            <p class="hint" data-i18n="hotkey.howto">
-              Click the box, then press the combination you want — nothing is typed, so it
-              cannot be misspelled. Glossy registers it with Windows at once and reports
-              whether Windows accepted it.
-            </p>
-            <h3 class="subhead" data-i18n="shortcuts.builtin">Only in this window</h3>
-            <p class="hint" data-i18n="shortcuts.local">
-              The shortcuts below are handled by the window itself: they work only
-              while this window has the keyboard focus, they are not registered with
-              Windows, and the program you are reading in never feels them. To
-              translate from any program, use the global hotkey above.
-            </p>
-            <div class="field">
-              <label for="confirmKey" data-i18n="field.confirmKey">Translate the text you typed</label>
-              <div class="recorder">
-                <input
-                  type="text"
-                  id="confirmKey"
-                  readonly
-                  spellcheck="false"
-                  autocomplete="off"
-                  placeholder="Ctrl+Enter"
-                  data-i18n-placeholder="hotkey.empty"
-                  aria-describedby="confirmKeyHint"
-                />
-                <button type="button" class="ghost" id="confirmKeyRecord" data-i18n="hotkey.record">Record</button>
-              </div>
-            </div>
-            <p class="hint" id="confirmKeyHint" data-i18n="hotkey.values.confirm">
-              Press this with the cursor in a text box to translate everything in it —
-              the floating card and the Translate text box both answer to it.
-            </p>
-            <ul class="keys">
-              <li><span class="key-group"><kbd>Esc</kbd></span><span data-i18n="shortcut.escape">Close the floating popup</span></li>
-            </ul>
-            <p class="hint" data-i18n="shortcuts.more">Every shortcut Glossy gains will be listed here.</p>
-          </section>
-          <section class="panel">
-            <h2 data-i18n="panel.trigger">Trigger</h2>
+            <h2 data-i18n="panel.trigger">Selection rules</h2>
             <div class="field">
               <label for="minSelectionLen" data-i18n="field.minLength">Shortest selection to translate</label>
               <input type="number" id="minSelectionLen" min="1" max="40" step="1" />
@@ -491,33 +312,120 @@
             </div>
             <p class="hint" id="sourceLangsHint"></p>
           </section>
+          <section class="panel">
+            <h2 data-i18n="panel.interface">Interface language</h2>
+            <div class="grid">
+              <div class="field">
+                <label for="uiLang" data-i18n="field.uiLang">Language of the interface</label>
+                <select id="uiLang">
+                  <option value="system" data-i18n="ui.system">Follow Windows</option>
+                  <option value="zh" data-i18n="ui.zh">简体中文</option>
+                  <option value="en" data-i18n="ui.en">English</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </section>
+        <section class="page" id="page-shortcuts" hidden>
+          <section class="panel">
+            <h2 data-i18n="panel.shortcuts">Global shortcuts</h2>
+            <div class="binding"><div class="field">
+              <label for="hotkey" data-i18n="field.hotkey.translate">Translate the selection</label>
+              <div class="recorder">
+                <input
+                  type="text"
+                  id="hotkey"
+                  readonly
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="Ctrl+Alt+C"
+                  data-i18n-placeholder="hotkey.empty"
+                  aria-describedby="hotkeyHint"
+                />
+                <button type="button" class="ghost" id="hotkeyRecord" data-i18n="hotkey.record">Record</button>
+                <button type="button" class="ghost" id="hotkeyClear" data-i18n="hotkey.clear">Clear</button>
+              </div>
+            </div>
+            <p class="hint" id="hotkeyHint" data-i18n="hotkey.values">Translate the selection or, if empty, the clipboard.</p></div>
+            <div class="binding"><div class="field">
+              <label for="hotkeySettings" data-i18n="field.hotkey.settings">Open this window</label>
+              <div class="recorder">
+                <input
+                  type="text"
+                  id="hotkeySettings"
+                  readonly
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="Ctrl+Alt+G"
+                  data-i18n-placeholder="hotkey.empty"
+                  aria-describedby="hotkeySettingsHint"
+                />
+                <button type="button" class="ghost" id="hotkeySettingsRecord" data-i18n="hotkey.record">Record</button>
+                <button type="button" class="ghost" id="hotkeySettingsClear" data-i18n="hotkey.clear">Clear</button>
+              </div>
+            </div>
+            <p class="hint" id="hotkeySettingsHint" data-i18n="hotkey.values.settings">Open Glossy from any app.</p></div>
+            <div class="binding"><div class="field">
+              <label for="hotkeyOcr" data-i18n="field.hotkey.ocr">Read the screen</label>
+              <div class="recorder">
+                <input
+                  type="text"
+                  id="hotkeyOcr"
+                  readonly
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="Ctrl+Alt+Q"
+                  data-i18n-placeholder="hotkey.empty"
+                  aria-describedby="hotkeyOcrHint"
+                />
+                <button type="button" class="ghost" id="hotkeyOcrRecord" data-i18n="hotkey.record">Record</button>
+                <button type="button" class="ghost" id="hotkeyOcrClear" data-i18n="hotkey.clear">Clear</button>
+              </div>
+            </div>
+            <p class="hint" id="hotkeyOcrHint" data-i18n="hotkey.values.ocr">Select an area of the screen to read its text.</p></div>
+            <p class="hint" data-i18n="hotkey.howto">Click Record and press a shortcut. Press Esc to cancel.</p>
+          </section>
+          <section class="panel">
+            <h2 data-i18n="shortcuts.builtin">Only in this window</h2>
+            <div class="binding"><div class="field">
+              <label for="confirmKey" data-i18n="field.confirmKey">Translate the text you typed</label>
+              <div class="recorder">
+                <input
+                  type="text"
+                  id="confirmKey"
+                  readonly
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="Enter"
+                  data-i18n-placeholder="hotkey.empty"
+                  aria-describedby="confirmKeyHint"
+                />
+                <button type="button" class="ghost" id="confirmKeyRecord" data-i18n="hotkey.record">Record</button>
+              </div>
+            </div>
+            <p class="hint" id="confirmKeyHint" data-i18n="hotkey.values.confirm">
+              Press this with the cursor in a text box to translate everything in it —
+              the floating card and the Translate text box both answer to it.
+            </p></div>
+            <ul class="keys">
+              <li><span class="key-group"><kbd>Esc</kbd></span><span data-i18n="shortcut.escape">Close the floating popup</span></li>
+            </ul>
+          </section>
         </section>
         <section class="page" id="page-resources" hidden>
           <section class="panel">
-            <h2 data-i18n="panel.resources">Resources</h2>
-            <p class="hint" data-i18n="resources.hint">
-              Everything Glossy needs to work without a connection is downloaded here
-              and kept on this machine. Nothing is downloaded until you ask for it, and
-              every file says where it comes from.
-            </p>
+            <h2 data-i18n="panel.resources">Downloads</h2>
+            <p class="hint" data-i18n="resources.hint">Download only what you need. You can remove and reinstall files at any time.</p>
 
             <article class="resource" id="resourceCore">
               <div class="resource-row">
                 <div class="resource-what">
                   <h3 class="resource-name" data-i18n="resources.core.title">Reading engine</h3>
-                  <p class="hint" data-i18n="resources.core.hint">
-                    The runtime that runs the models and the detector that finds the
-                    lines of text, whatever language they are in. Downloaded once, shared
-                    by every language, about 21 MB.
-                  </p>
+                  <p class="hint" data-i18n="resources.core.hint">Required for screenshot recognition in all languages. About 21 MB.</p>
                 </div>
                 <div class="resource-actions">
-                  <button type="button" id="ocrEngineDownload" class="ghost" data-i18n="ocr.engine.download">
-                    Download the engine
-                  </button>
-                  <button type="button" id="ocrEngineRemove" class="ghost" data-i18n="ocr.engine.remove">
-                    Delete the engine
-                  </button>
+                  <button type="button" id="ocrEngineDownload" class="ghost" data-i18n="ocr.engine.download">Download the engine</button>
+                  <button type="button" id="ocrEngineRemove" class="ghost" data-i18n="ocr.engine.remove">Delete the engine</button>
                 </div>
               </div>
               <p class="hint resource-state" id="ocrEngineState"></p>
@@ -530,39 +438,23 @@
               <div class="resource-row">
                 <div class="resource-what">
                   <h3 class="resource-name" data-i18n="resources.packs.title">Recognition languages</h3>
-                  <p class="hint" data-i18n="resources.packs.hint">
-                    Every language you check is read with: a screenshot is read with all of
-                    them at once, and each line is kept from the language that read it best.
-                    A language reads its own script and nothing else, so check the ones you
-                    really meet.
-                  </p>
+                  <p class="hint" data-i18n="resources.packs.hint">Select the languages you read. You can enable more than one.</p>
                 </div>
               </div>
               <ul class="pack-list" id="ocrPackList" role="list"></ul>
               <p class="hint" id="ocrPacksState"></p>
-              <p class="hint" data-i18n="resources.packs.source">
-                Every language is an ONNX distribution of PaddleOCR's PP-OCR model by
-                RapidOCR, licensed under Apache-2.0.
-              </p>
+              <p class="hint" data-i18n="resources.packs.source">Every language is an ONNX distribution of PaddleOCR's PP-OCR model by RapidOCR, licensed under Apache-2.0.</p>
             </article>
 
             <article class="resource" id="resourceOffline">
               <div class="resource-row">
                 <div class="resource-what">
                   <h3 class="resource-name" data-i18n="resources.offline.title">Offline translation</h3>
-                  <p class="hint" data-i18n="resources.offline.hint">
-                    Translating without a connection, by a model that runs here. Chinese and
-                    English both ways, and nothing is sent anywhere — which is why this one
-                    channel has no allowance to count. About 244 MB, downloaded once.
-                  </p>
+                  <p class="hint" data-i18n="resources.offline.hint">Translate between Chinese and English offline. Both directions total about 244 MB.</p>
                 </div>
                 <div class="resource-actions">
-                  <button type="button" id="offlineDownload" class="ghost" data-i18n="resources.offline.download">
-                    Download the pack
-                  </button>
-                  <button type="button" id="offlineRemove" class="ghost" data-i18n="resources.offline.remove">
-                    Delete the pack
-                  </button>
+                  <button type="button" id="offlineDownload" class="ghost" data-i18n="resources.offline.download">Download the pack</button>
+                  <button type="button" id="offlineRemove" class="ghost" data-i18n="resources.offline.remove">Delete the pack</button>
                 </div>
               </div>
               <p class="hint resource-state" id="offlineState"></p>
@@ -570,52 +462,29 @@
               <div class="progress" id="offlineProgress" hidden aria-hidden="true">
                 <div class="progress-bar" id="offlineProgressBar"></div>
               </div>
-              <p class="hint" data-i18n="resources.offline.source">
-                OPUS-MT's Chinese and English models (Helsinki-NLP, CC-BY-4.0), exported to ONNX
-                and quantized to int8.
-              </p>
+              <p class="hint" data-i18n="resources.offline.source">OPUS-MT's English into Chinese model (Helsinki-NLP, Apache-2.0) and Chinese into English one (Helsinki-NLP, CC-BY-4.0), exported to ONNX and quantized to int8.</p>
             </article>
 
             <details class="sources">
-              <summary data-i18n="resources.source.title">Where these files come from</summary>
-              <p class="hint" data-i18n="resources.source.hint">
-                What Glossy downloads and runs on this machine, and the licence it
-                arrives under. Those licences ask for the source to be named, so it is
-                named here.
-              </p>
+              <summary data-i18n="resources.source.title">Credits and licenses</summary>
+              <p class="hint" data-i18n="resources.source.hint">Open-source components used for local recognition and translation.</p>
               <ul class="source-list">
                 <li>
                   <span class="source-what" data-i18n="resources.source.ocr">Recognition engine and language packs</span>
-                  <span class="source-by" data-i18n="resources.source.ocrBy">RapidOCR</span>
+                  <span class="source-by" data-i18n="resources.source.ocrBy">RapidOCR, redistributing PaddleOCR's PP-OCR models (© Baidu and the PaddleOCR rights holders) · Apache-2.0</span>
                 </li>
                 <li>
                   <span class="source-what" data-i18n="resources.source.runtime">ONNX Runtime</span>
                   <span class="source-by" data-i18n="resources.source.runtimeBy">© Microsoft · MIT</span>
                 </li>
               </ul>
-              <p class="hint" data-i18n="resources.source.licence">
-                The full licence texts are in THIRD_PARTY_NOTICES.md, which ships next to
-                the app.
-              </p>
+              <p class="hint" data-i18n="resources.source.licence">The full licence texts are in THIRD_PARTY_NOTICES.md, which ships next to the app.</p>
             </details>
           </section>
         </section>
         <section class="page" id="page-language" hidden>
           <section class="panel">
-            <h2 data-i18n="panel.interface">Interface</h2>
-            <div class="grid">
-              <div class="field">
-                <label for="uiLang" data-i18n="field.uiLang">Language of the interface</label>
-                <select id="uiLang">
-                  <option value="system" data-i18n="ui.system">Follow Windows</option>
-                  <option value="zh" data-i18n="ui.zh">简体中文</option>
-                  <option value="en" data-i18n="ui.en">English</option>
-                </select>
-              </div>
-            </div>
-          </section>
-          <section class="panel">
-            <h2 data-i18n="panel.language">Language</h2>
+            <h2 data-i18n="panel.language">Translation defaults</h2>
             <div class="grid">
               <div class="field">
                 <label for="targetLang" data-i18n="field.targetLang">Translate into</label>
@@ -636,25 +505,52 @@
               </div>
             </div>
 
-            <div id="cloudBlock">
-              <div class="demo-actions">
-                <p class="hint" id="cloudQuota"></p>
-                <button type="button" class="ghost" id="cloudQuotaRefresh" data-i18n="cloud.quota.retry">Check again</button>
-              </div>
-            </div>
           </section>
 
-          <section class="panel">
+          <section class="panel" id="fallbackPanel">
             <h2 data-i18n="panel.fallback">Fallback</h2>
             <div class="options">
               <label class="check"><input type="checkbox" id="fallbackEnabled" /><span data-i18n="option.fallback">Ask another service when the chosen one fails</span></label>
             </div>
-            <p class="hint" data-i18n="fallback.hint">
-              The service picked above is always tried first. The entries below are asked in this
-              order when it fails, rate-limits or answers with nothing.
-            </p>
+            <p class="hint" data-i18n="fallback.hint">If the first service fails, Glossy tries the others in order.</p>
             <ul class="order" id="fallbackList" role="list"></ul>
           </section>
+          <details class="panel">
+            <summary data-i18n="panel.api">Use your own API keys</summary>
+            <p class="hint" data-i18n="api.hint">Configured services appear in the list. Windows encrypts your keys. Text goes directly to your provider.</p>
+            <div class="grid">
+              <div class="field">
+                <label for="apiBaiduAppId" data-i18n="field.apiBaiduAppId">Baidu APP ID</label>
+                <input type="text" id="apiBaiduAppId" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="apiBaiduKey" data-i18n="field.apiBaiduKey">Baidu key</label>
+                <input type="password" id="apiBaiduKey" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+            <p class="hint" data-i18n="api.baiduHint">Use your app ID and key from Baidu Translate.</p>
+            <div class="grid">
+              <div class="field">
+                <label for="apiChatEndpoint" data-i18n="field.apiChatEndpoint">API address</label>
+                <input type="text" id="apiChatEndpoint" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="apiChatKey" data-i18n="field.apiChatKey">API key</label>
+                <input type="password" id="apiChatKey" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="apiChatModel" data-i18n="field.apiChatModel">Model</label>
+                <input type="text" id="apiChatModel" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+            <p class="hint" data-i18n="api.chatHint">For OpenAI-compatible services, enter the base URL without /chat/completions.</p>
+            <div class="field api-params">
+              <label for="apiChatParams" data-i18n="field.apiChatParams">Extra request parameters (JSON)</label>
+              <textarea id="apiChatParams" rows="4" spellcheck="false" autocomplete="off" aria-describedby="apiParamsHint apiParamsError" placeholder='{"temperature": 0.3, "max_tokens": 1024}'></textarea>
+              <span class="hint" id="apiParamsHint" data-i18n="api.paramsHint"></span>
+              <span class="hint" id="apiParamsError" role="alert" hidden></span>
+            </div>
+          </details>
         </section>
         <section class="page" id="page-appearance" hidden>
           <section class="panel">
@@ -740,6 +636,19 @@
               <label class="check"><input type="checkbox" id="closeAfterCopy" /><span data-i18n="option.closeAfterCopy">Close the popup right after the translation is copied</span></label>
             </div>
           </section>
+          <section class="panel">
+            <h2 data-i18n="motion.title">Motion</h2>
+            <div class="options motion-options">
+              <label class="check"><input type="checkbox" data-motion="orbit" checked /><span data-i18n="motion.orbit"></span></label>
+              <label class="check"><input type="checkbox" data-motion="interaction" checked /><span data-i18n="motion.interaction"></span></label>
+              <label class="check"><input type="checkbox" data-motion="light" checked /><span data-i18n="motion.light"></span></label>
+              <label class="check"><input type="checkbox" data-motion="navigation" checked /><span data-i18n="motion.navigation"></span></label>
+              <label class="check"><input type="checkbox" data-motion="buttons" checked /><span data-i18n="motion.buttons"></span></label>
+              <label class="check"><input type="checkbox" data-motion="popup" checked /><span data-i18n="motion.popup"></span></label>
+              <label class="check"><input type="checkbox" data-motion="other" checked /><span data-i18n="motion.other"></span></label>
+            </div>
+            <p class="hint" data-i18n="motion.hint"></p>
+          </section>
         </section>
         <section class="page" id="page-reading" hidden>
           <section class="panel">
@@ -757,24 +666,14 @@
                 <option value="8" data-i18n="speech.fastest">Very fast</option>
               </select>
             </div>
-            <p class="hint" data-i18n="reading.hint">
-              Pronunciation uses the voices Windows already has; the language of a text picks the
-              voice. A word is only looked up in its sentence when the program in front lets
-              Glossy read it.
-            </p>
+            <p class="hint" data-i18n="reading.hint">Speech uses Windows voices. Some apps do not share sentence context.</p>
           </section>
-        </section>
-        <section class="page" id="page-units" hidden>
           <section class="panel">
             <h2 data-i18n="panel.units">Units</h2>
             <div class="options">
-              <label class="check"><input type="checkbox" id="unitsEnabled" /><span data-i18n="option.units">Convert measurements and money the target language does not use</span></label>
+              <label class="check"><input type="checkbox" id="unitsEnabled" /><span data-i18n="option.units">Convert units and currencies</span></label>
             </div>
-            <p class="hint" data-i18n="units.hint">
-              A measurement or an amount of money that reads the way the source language writes it
-              is shown again the way the target language writes it, with the conversion rate.
-              Currency rates are looked up live.
-            </p>
+            <p class="hint" data-i18n="units.hint">Show familiar units for the target language. Exchange rates require internet access.</p>
           </section>
         </section>
         <section class="page" id="page-vocabulary" hidden>
@@ -793,10 +692,7 @@
                 </label>
               </div>
             </div>
-            <p class="hint" data-i18n="vocabulary.hint">
-              Star a translation in the card or in the history to keep it here. Click a word to show
-              it in the floating card again, or to reveal what it means.
-            </p>
+            <p class="hint" data-i18n="vocabulary.hint">Star a word to save it. When translations are hidden, click to reveal the answer.</p>
             <ul class="history" id="vocabularyList"></ul>
             <div class="demo-actions">
               <button type="button" id="vocabularyClear" class="ghost" data-i18n="vocabulary.clear">Forget everything</button>
@@ -809,7 +705,7 @@
             <h2 data-i18n="panel.history">History</h2>
             <div class="grid">
               <div class="field">
-                <label for="historyLimit" data-i18n="field.historyLimit">Keep</label>
+                <label for="historyLimit" data-i18n="field.historyLimit">Remember</label>
                 <select id="historyLimit">
                   <option value="0" data-i18n="history.limit.off">Off</option>
                   <option value="20" data-i18n="history.limit.20">The last 20</option>
@@ -824,7 +720,7 @@
                 <input type="search" id="historySearch" spellcheck="false" autocomplete="off" data-i18n-placeholder="history.search" placeholder="Text or translation" />
               </div>
             </div>
-            <p class="hint" data-i18n="history.hint">Click an entry to show it in the floating card again.</p>
+            <p class="hint" data-i18n="history.hint">Click an entry to reopen it in a popup.</p>
             <ul class="history" id="historyList"></ul>
             <div class="demo-actions">
               <button type="button" id="historyClear" class="ghost" data-i18n="history.clear">Forget everything</button>
@@ -834,22 +730,17 @@
         </section>
         <section class="page" id="page-backup" hidden>
           <section class="panel">
-            <h2 data-i18n="panel.backup">Files and logs</h2>
-            <p class="hint" data-i18n="backup.hint">
-              Export writes Documents\glossy-settings.json. Import reads back a file you pick.
-            </p>
+            <h2 data-i18n="panel.backup">Back up settings</h2>
+            <p class="hint" data-i18n="backup.hint">Backups are saved as glossy-settings.json in Documents. Select a backup file to restore settings.</p>
             <div class="demo-actions">
               <button type="button" id="settingsExport" class="ghost" data-i18n="backup.export">Export…</button>
               <button type="button" id="settingsImport" class="ghost" data-i18n="backup.import">Import…</button>
             </div>
             <input type="file" id="settingsFile" accept=".json,application/json" hidden />
           </section>
-          <section class="panel">
+          <section class="panel" id="devLog" hidden>
             <h2 data-i18n="panel.log">Error log</h2>
-            <p class="hint" data-i18n="log.hint">
-              Glossy writes down what goes wrong in a file beside its settings. When it is full it
-              gives way to a new one, so there are never more than two.
-            </p>
+            <p class="hint" data-i18n="log.hint">Check recent errors when troubleshooting.</p>
             <p class="hint path" id="logPath"></p>
             <p class="hint" id="logSize"></p>
             <div class="demo-actions">
@@ -863,16 +754,10 @@
         <section class="page" id="page-data" hidden>
           <section class="panel">
             <h2 data-i18n="panel.data">Server report</h2>
-            <p class="hint" data-i18n="data.hint">
-              What the Glossy server this build translates through has served, counted by the
-              server itself. The token is that deployment's ADMIN_TOKEN: it stays in this window,
-              and it is gone when the window closes.
-            </p>
+            <p class="hint" data-i18n="data.hint">For service administrators. Tokens are never saved to disk.</p>
             <div class="field-row">
-              <label for="dataToken" data-i18n="data.token">Token</label>
-              <input type="password" id="dataToken" autocomplete="off" spellcheck="false" data-i18n-placeholder="data.tokenPlaceholder" placeholder="The deployment's ADMIN_TOKEN" />
-              <button type="button" id="dataRead" class="ghost" data-i18n="data.read">Read it</button>
-              <button type="button" id="dataCopy" class="ghost" data-i18n="data.copy" hidden>Copy as JSON</button>
+              <button type="button" id="dataRead" class="ghost" data-i18n="data.read">View report</button>
+              <button type="button" id="dataCopy" class="ghost" data-i18n="data.copy" hidden>Copy report</button>
             </div>
             <p class="hint" id="dataState"></p>
             <!-- A line per number rather than a table: the same hint style the
@@ -885,55 +770,63 @@
               <div id="dataInstallations"></div>
               <div id="dataAddresses"></div>
               <p class="hint" id="dataReadings"></p>
-              <p class="hint" id="dataLimits"></p>
             </div>
           </section>
         </section>
         <section class="page" id="page-updates" hidden>
           <section class="panel">
-            <h2 data-i18n="panel.updates">Updates</h2>
+            <h2 data-i18n="panel.updates">About Glossy</h2>
             <p class="hint" id="appVersion"></p>
-            <p class="hint warn" id="updateUnavailable" hidden>
-              <span data-i18n="update.unavailable">This build carries no update signing key, so it cannot update itself yet.</span>
-              <span data-i18n="update.manual">The newest build can always be downloaded here:</span>
+            <p class="hint" id="updateUnavailable" hidden>
+              <span data-i18n="update.unavailable">Download updates manually.</span>
+              <span data-i18n="update.manual">Visit</span>
               <a
                 href="https://github.com/SpencerZXWu/Glossy/releases/latest"
                 id="updatePage"
                 class="link"
                 rel="noreferrer"
-              >github.com/SpencerZXWu/Glossy/releases/latest</a>
+              >GitHub Releases</a>
             </p>
             <div class="options">
-              <label class="check"><input type="checkbox" id="checkUpdates" /><span data-i18n="option.checkUpdates">Check for a new version when Glossy starts</span></label>
+              <label class="check"><input type="checkbox" id="checkUpdates" /><span data-i18n="option.checkUpdates">Check for updates on startup</span></label>
             </div>
             <div class="demo-actions">
               <button type="button" id="updateCheck" class="ghost" data-i18n="update.check">Check now</button>
               <button type="button" id="updateInstall" class="ghost" data-i18n="update.install" hidden>Download and restart</button>
+              <button type="button" id="aboutSponsor" class="ghost sponsor-link" data-i18n="sponsor.about">Support Glossy on Afdian</button>
               <span class="hint" id="updateStatus"></span>
             </div>
           </section>
-          <section class="panel">
-            <h2 data-i18n="dev.title">Developer mode</h2>
-            <p class="hint" data-i18n="dev.hint">
-              Some pages are still being built and are hidden until developer mode is
-              turned on. Type the key and they appear; nothing else about Glossy changes.
-            </p>
-            <div class="field-row" id="devAsk">
-              <label for="devKey" data-i18n="dev.key">Key</label>
-              <input type="password" id="devKey" autocomplete="off" spellcheck="false" data-i18n-placeholder="dev.keyPlaceholder" placeholder="The developer key" />
-              <button type="button" id="devUnlock" class="ghost" data-i18n="dev.unlock">Turn on</button>
+          <section class="panel" id="devGate" hidden>
+            <div class="row">
+              <span class="row-text"><strong data-i18n="dev.title">Developer mode</strong><span class="hint" data-i18n="dev.hint"></span></span>
+              <button type="button" class="ghost" id="devToggle"></button>
             </div>
-            <div class="field-row" id="devOn" hidden>
-              <span class="hint" data-tone="ok" data-i18n="dev.on">Developer mode is on. The pages that are still being built are in the sidebar.</span>
-              <button type="button" id="devLock" class="ghost" data-i18n="dev.off">Turn off</button>
+            <div id="devPrompt" hidden>
+              <p class="hint" id="devWarning"></p>
+              <div class="field-row">
+                <label for="dataToken" data-i18n="data.token">Token</label>
+                <input type="password" id="dataToken" autocomplete="off" spellcheck="false" data-i18n-placeholder="data.tokenPlaceholder" aria-describedby="devWarning" />
+                <button type="button" class="ghost" id="devVerify" data-i18n="dev.verify">Verify</button>
+              </div>
+              <p class="hint" role="status" id="devError"></p>
             </div>
-            <p class="hint" id="devState"></p>
+            <div class="demo-actions" id="devTools" hidden>
+              <button type="button" class="ghost" id="copyDiagnostics" data-i18n="dev.copy">Copy diagnostics</button>
+              <button type="button" class="ghost" id="openDiagnostics" data-i18n="panel.log">Error log</button>
+            </div>
           </section>
+          <div id="elementSignature" hidden>
+            <div class="element-type">
+              <strong lang="zh-CN"></strong>
+              <div><i>Glossy</i><small lang="en"></small></div>
+            </div>
+          </div>
         </section>
       </main>
     </div>
 
-    <div class="toast" id="toast" hidden></div>
+    <div class="toast" id="toast" role="status" hidden></div>
     <div class="confirm" id="confirm" hidden>
       <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
         <h3 id="confirmTitle"></h3>
@@ -955,7 +848,7 @@
         <header class="guide-head">
           <div class="guide-heading">
             <h2 id="guideTitle" data-i18n="guide.title">Getting started</h2>
-            <p class="hint" data-i18n="guide.subtitle">The four things worth knowing first.</p>
+            <p class="hint" data-i18n="guide.subtitle">Get started with Glossy</p>
           </div>
           <button
             type="button"
@@ -1011,7 +904,7 @@
                     <span class="mock-bar b1"></span>
                     <p class="mock-sample">
                       <span class="mock-run">
-                        <span class="mock-pick" data-i18n="guide.sampleForeign">The quick brown fox jumps over the lazy dog</span>
+                        <span class="mock-pick" data-i18n="guide.sampleForeign">敏捷的棕色狐狸跳过了那只懒狗</span>
                         <span class="mock-ripple"></span>
                         <span class="mock-mark"><img src="images/logo.png" alt="" /></span>
                         <span class="mock-pointer">
@@ -1026,8 +919,8 @@
                             </svg>
                           </span>
                           <span class="mock-card-body">
-                            <span class="mock-original" data-i18n="guide.sampleForeign">The quick brown fox jumps over the lazy dog</span>
-                            <span class="mock-translated" data-i18n="guide.sampleOwn">敏捷的棕色狐狸跳过了那只懒狗</span>
+                            <span class="mock-original" data-i18n="guide.sampleForeign">敏捷的棕色狐狸跳过了那只懒狗</span>
+                            <span class="mock-translated" data-i18n="guide.sampleOwn">The quick brown fox jumps over the lazy dog</span>
                           </span>
                         </span>
                       </span>
@@ -1039,24 +932,23 @@
                 </div>
               </div>
               <h3 data-i18n="guide.select.title">Select a text and the mark appears</h3>
-              <p class="guide-how" data-i18n="guide.select.how"></p>
-              <p class="hint" data-i18n="guide.select.what"></p>
+              <p class="guide-how" data-i18n="guide.select.how">Drag across a word, a phrase or a sentence in any program, or double-click a single word.</p>
+              <p class="hint" data-i18n="guide.select.what">Click the icon to translate. Click elsewhere to dismiss it.</p>
             </section>
 
-            <!-- 2 · the same text typed or pasted into the box, and Ctrl+Enter
+            <!-- 2 · the same text typed or pasted into the box, and Enter
                  translating all of it. -->
             <section class="scene" id="guideScene1" hidden>
               <div class="scene-frame" aria-hidden="true">
                 <div class="mock-panel">
                   <span class="mock-bar b3"></span>
                   <div class="mock-field">
-                    <span class="mock-placeholder" data-i18n="demo.placeholder">Type or paste the text to translate, then select a part of it…</span>
+                    <span class="mock-placeholder" data-i18n="demo.placeholder">Type or paste text here…</span>
                     <span class="mock-caret"></span>
-                    <span class="mock-typed" data-i18n="guide.sampleForeign">The quick brown fox jumps over the lazy dog</span>
+                    <span class="mock-typed" data-i18n="guide.sampleForeign">敏捷的棕色狐狸跳过了那只懒狗</span>
                   </div>
                   <div class="mock-keys">
-                    <span class="mock-key">Ctrl</span>
-                    <span class="mock-key">Enter</span>
+                    <span class="mock-key" id="guideConfirmKey">Enter</span>
                   </div>
                   <div class="mock-card">
                     <div class="mock-card-bar">
@@ -1068,15 +960,15 @@
                       </svg>
                     </div>
                     <div class="mock-card-body">
-                      <span class="mock-original" data-i18n="guide.sampleForeign">The quick brown fox jumps over the lazy dog</span>
-                      <span class="mock-translated" data-i18n="guide.sampleOwn">敏捷的棕色狐狸跳过了那只懒狗</span>
+                      <span class="mock-original" data-i18n="guide.sampleForeign">敏捷的棕色狐狸跳过了那只懒狗</span>
+                      <span class="mock-translated" data-i18n="guide.sampleOwn">The quick brown fox jumps over the lazy dog</span>
                     </div>
                   </div>
                 </div>
               </div>
               <h3 data-i18n="guide.type.title">Or type and paste the text instead</h3>
-              <p class="guide-how" data-i18n="guide.type.how"></p>
-              <p class="hint" data-i18n="guide.type.what"></p>
+              <p class="guide-how" data-i18n="guide.type.how">Type or paste text in Translate text.</p>
+              <p class="hint" data-i18n="guide.type.what">Click Translate for the full text or select a passage.</p>
             </section>
 
             <!-- 3 · the screen freezes, a rectangle is dragged over text that
@@ -1088,7 +980,7 @@
                   <span class="mock-bar b2"></span>
                   <p class="mock-sample">
                     <span class="mock-run">
-                      <span class="mock-read" data-i18n="guide.sampleForeign">The quick brown fox jumps over the lazy dog</span>
+                      <span class="mock-read" data-i18n="guide.sampleForeign">敏捷的棕色狐狸跳过了那只懒狗</span>
                       <span class="mock-band"></span>
                       <span class="mock-size">512 × 96</span>
                       <span class="mock-pointer">
@@ -1103,7 +995,7 @@
                           </svg>
                         </span>
                         <span class="mock-card-body">
-                          <span class="mock-translated" data-i18n="guide.sampleOwn">敏捷的棕色狐狸跳过了那只懒狗</span>
+                          <span class="mock-translated" data-i18n="guide.sampleOwn">The quick brown fox jumps over the lazy dog</span>
                         </span>
                       </span>
                     </span>
@@ -1113,9 +1005,9 @@
                 </div>
               </div>
               <h3 data-i18n="guide.read.title">Read the text you cannot select</h3>
-              <p class="guide-how" data-i18n="guide.read.how"></p>
+              <p class="guide-how" data-i18n="guide.read.how">Choose Screenshot or click the camera in the popup.</p>
               <p class="guide-key"><kbd id="guideReadKey">Ctrl+Alt+Q</kbd></p>
-              <p class="hint" data-i18n="guide.read.what"></p>
+              <p class="hint" data-i18n="guide.read.what">Drag over the text to copy or translate it. Images stay on this device.</p>
             </section>
 
             <!-- 4 · the three downloads on the Resources page, one after the
@@ -1158,9 +1050,9 @@
                   </div>
                 </div>
               </div>
-              <h3 data-i18n="guide.fetch.title">Download the parts that work offline</h3>
-              <p class="guide-how" data-i18n="guide.fetch.how"></p>
-              <p class="hint" data-i18n="guide.fetch.what"></p>
+              <h3 data-i18n="guide.fetch.title">Download offline tools</h3>
+              <p class="guide-how" data-i18n="guide.fetch.how">In Downloads, get the recognition engine and your preferred languages.</p>
+              <p class="hint" data-i18n="guide.fetch.what">Download the Chinese and English translation packs for offline use.</p>
             </section>
           </div>
         </div>
@@ -1192,10 +1084,13 @@
     <script src="js/bridge.js"></script>
     <script src="js/i18n.js"></script>
     <script src="js/keycombo.js"></script>
+    <script src="js/motion.js"></script>
     <script src="js/render.js"></script>
-    <script src="js/cloud-quota.js"></script>
     <script src="js/history-panel.js"></script>
     <script src="js/shortcut-panel.js"></script>
+    <script src="js/versions.js"></script>
+    <script src="js/atom-model.js"></script>
+    <script src="js/element-art.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

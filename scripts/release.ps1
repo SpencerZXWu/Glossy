@@ -480,8 +480,10 @@ function Publish-Release {
         throw "Nothing to attach in $Stage."
     }
 
+    $title = node (Join-Path $root "src/js/versions.js") $Version
+    if ($LASTEXITCODE -ne 0 -or !$title) { throw "Cannot resolve release name" }
     $ghArgs = @('release', 'create', $tag,
-        '--title', "Glossy $Version",
+        '--title', $title,
         '--notes-file', $notesPath,
         '--verify-tag') + $assets
     & $gh @ghArgs
@@ -496,7 +498,7 @@ if ($Publish) {
     Publish-Release -Version $version -Stage $stage
 } else {
     Write-Host 'Publish: re-run with -Publish, or do it by hand - create the tag vX.Y.Z,'
-    Write-Host 'then the release titled "Glossy X.Y.Z" (the tag keeps the v, the title does'
+    Write-Host 'then the release with its element name (the tag keeps the v, the title does'
     Write-Host 'not), paste RELEASE_NOTES.md into the description and attach the installer,'
     Write-Host 'the MSI, the portable zip and SHA256SUMS.txt.'
     Write-Host 'The notes switch language through the links at the top; keep both translated.'

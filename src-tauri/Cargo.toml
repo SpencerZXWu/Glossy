@@ -1,6 +1,6 @@
 [package]
 name = "glossy"
-version = "2.4.1"
+version = "3.0.0"
 description = "Glossy - a lightweight select-to-translate desktop app"
 authors = ["Glossy"]
 edition = "2021"
@@ -35,7 +35,7 @@ md-5 = "0.10.6"
 png = "0.17"
 ort = { version = "2.0.0-rc.13", default-features = false, features = ["load-dynamic", "std"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "sync"] }
 pdf-extract = "0.12"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 quick-xml = "0.39.4"

@@ -390,6 +390,9 @@ pub async fn ocr_region(
     }
 
     let pick = PICK.lock().map(|guard| *guard).unwrap_or(Pick::Once);
+    if !matches!(pick, Pick::Once) && !crate::developer::active() {
+        return Ok(());
+    }
     match pick {
         // The subtitles ask for two rectangles and translate neither of them
         // here: the reading starts once the second one is known.
@@ -620,7 +623,7 @@ fn prompt_wording(language: settings::UiLanguage, megabytes: u64) -> Wording {
         settings::UiLanguage::Chinese => Wording {
             title: "本地文字识别",
             body: format!(
-                "截屏翻译需要在本机读取文字。第一次使用要下载识别引擎和使用的那一种文字的模型，共约 {megabytes} MB（下载后一直保存在本机，不再联网）。现在下载吗？"
+                "首次使用需下载识别引擎和语言包（约 {megabytes} MB）。截图仅在本机识别。现在下载吗？"
             ),
             accept: "下载",
             cancel: "取消",
@@ -628,7 +631,7 @@ fn prompt_wording(language: settings::UiLanguage, megabytes: u64) -> Wording {
         _ => Wording {
             title: "Local text recognition",
             body: format!(
-                "Screenshot translation reads the text on this machine. The first use downloads the recognition engine and the model of the language it reads with — about {megabytes} MB, kept on this machine afterwards and never uploaded. Download it now?"
+                "Download the recognition engine and language pack (about {megabytes} MB)? Screenshots are processed on this device."
             ),
             accept: "Download",
             cancel: "Cancel",
@@ -639,12 +642,8 @@ fn prompt_wording(language: settings::UiLanguage, megabytes: u64) -> Wording {
 /// Told when the user turns the download down.
 fn declined_wording(language: settings::UiLanguage) -> &'static str {
     match language {
-        settings::UiLanguage::Chinese => {
-            "截屏翻译需要先下载本机文字识别引擎。可以在设置窗口的“资源”页面里下载。"
-        }
-        _ => {
-            "Screenshot translation needs the local text recognition engine. You can download it on the Resources page of the settings window."
-        }
+        settings::UiLanguage::Chinese => "请先在「离线资源」下载识别引擎和语言包。",
+        _ => "Open Downloads to install the recognition engine and a language pack.",
     }
 }
 

@@ -345,13 +345,7 @@ export function createUpstream(config) {
     });
   }
 
-  // Tencent Cloud's machine translation, last in the chain. It is the
-  // operator's own account — the same one that reads screenshots — so nothing
-  // about it is offered to the App: it is there to keep an answer coming when
-  // the engines a reader asked for have nothing left. It is off unless a
-  // deployment turns it on, because reading pictures and translating text are
-  // two products: the key pair being present says nothing about whether the
-  // second one was opened.
+  // Machine translation must be enabled separately from OCR.
   if (tencentMtWanted(config)) {
     backends.push({
       name: "tencent",
@@ -367,14 +361,21 @@ export function createUpstream(config) {
     });
   }
 
+  // Older deployments keep their original routing until they opt into manual selection.
+  const manual = config.CLOUD_CHOICES != null;
+  const enabled = String(config.CLOUD_CHOICES || "").split(",").map(name => name.trim().toLowerCase());
+  const optional = backend => backend.name === "tencent" || backend.name === "llm";
+  const selectable = backends.filter(b => optional(b) && enabled.includes(b.name)).map(b => b.name);
+  const automatic = manual ? backends.filter(b => !optional(b)) : backends;
   return {
+    selectable,
     isLanguageTag,
-    configured: upstreamConfigured(config),
+    configured: automatic.length > 0 || selectable.length > 0,
     ocrConfigured: ocrConfigured(config),
     /** Name of the OCR vendor this deployment reads pictures with, if any. */
     ocrVendor: ocr.length ? ocr[0].name : null,
     /** Names of the vendors this deployment can serve, in the order it tries them. */
-    vendors: backends.map((backend) => backend.name),
+    vendors: [...automatic.map(backend => backend.name), ...selectable],
     /**
      * Live exchange rates, fetched from here rather than from the user's own
      * network. No key and no vendor choice involved, so this is always offered
@@ -403,12 +404,14 @@ export function createUpstream(config) {
         return { ok: false, code: "not_configured", message: "服务端还没有配置翻译密钥。" };
       }
 
-      const wanted = VENDORS.indexOf(String(input.vendor || "").trim().toLowerCase()) !== -1
-        ? String(input.vendor).trim().toLowerCase()
-        : "";
-      const order = wanted
-        ? [...backends.filter((backend) => backend.name === wanted), ...backends.filter((backend) => backend.name !== wanted)]
-        : backends;
+      const vendor = String(input.vendor || "").trim().toLowerCase();
+      let order = automatic;
+      if (manual && (vendor === "tencent" || vendor === "llm")) {
+        order = backends.filter(b => b.name === vendor && selectable.includes(vendor));
+      } else if (VENDORS.includes(vendor)) {
+        order = [...automatic.filter(b => b.name === vendor), ...automatic.filter(b => b.name !== vendor)];
+      }
+      if (!order.length) return { ok: false, code: "not_configured", message: "此翻译服务暂未开放。" };
 
       let last;
       // The vendors walked past, with the code each one refused with. A vendor

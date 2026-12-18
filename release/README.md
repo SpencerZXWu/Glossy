@@ -6,6 +6,10 @@ Staging area for the files that get uploaded to
 release tag is pushed; nothing here is edited by hand except the two translations in
 `RELEASE_NOTES.md`.
 
+## Version names
+
+From 3.0.0 onward, use the output of `node src/js/versions.js X.Y.Z` as the release commit subject and GitHub release title. For example, `3.0.0 钇 Yttrium`. Each major version advances one element from 39 through 48. Minor and patch releases keep the name. The tag stays numeric, e.g. `v3.0.0`. The title is generated in both publishing paths.
+
 ## Layout
 
 ```
@@ -147,7 +151,7 @@ without one.
    that does not name the version that commit declares, and publishes the release for that
    tag.
 3. What the published release has to look like, whether CI or a workstation made it: titled
-   `Glossy X.Y.Z` (the tag keeps the `v`, the title does not), described by
+   with the version and bilingual element name from the script above, described by
    `release/vX.Y.Z/RELEASE_NOTES.md` with both languages and the anchor links included,
    and carrying the installer, the MSI, the portable zip and `SHA256SUMS.txt`. Say in the
    description which download suits whom.

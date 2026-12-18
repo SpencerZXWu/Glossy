@@ -53,7 +53,7 @@
    * settings file that names nothing usable falls back on. The backend keeps the
    * same default on its side of the file.
    */
-  const DEFAULT_CONFIRM = "Ctrl+Enter";
+  const DEFAULT_CONFIRM = "Enter";
 
   /**
    * Combinations Windows answers itself, so `RegisterHotKey` never receives
@@ -178,8 +178,7 @@
    *
    * A settings file written before this setting existed, and a hand edit that
    * spelled the key as nothing at all, both land here: the window has to have
-   * something to compare a key press against, and the default is what every
-   * build before this one did.
+   * something to compare a key press against, including on first run.
    */
   function spec(value) {
     return normalize(value) || DEFAULT_CONFIRM;

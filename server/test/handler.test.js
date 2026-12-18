@@ -723,3 +723,14 @@ test("defaults halve translation allowances and disable legacy OCR even with ven
   assert.equal(quota.remainingOcrMonth, undefined);
   assert.equal(quota.limits.ocrPerClientMonth, undefined);
 });
+
+test("only enabled cloud choices are advertised and metered", async () => {
+  const { call, upstream, translate, store, calls } = setup();
+  upstream.selectable = ["llm"];
+  assert.deepEqual(await (await call("/v1/services")).json(), { selectable: ["llm"] });
+  assert.equal((await translate({ text: "hello", to: "zh", vendor: "tencent" })).status, 503);
+  assert.equal(store.calls.reserve, 0);
+  assert.equal((await translate({ text: "hello", to: "zh", vendor: "llm" })).status, 200);
+  assert.equal(store.calls.reserve, 1);
+  assert.equal(calls[0].vendor, "llm");
+});
