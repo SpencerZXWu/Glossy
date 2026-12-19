@@ -11,9 +11,8 @@ on:
       - 'src/js/**'
       - 'src/images/logo.png'
       - '.github/workflows/pages.yml'
-  release:
-    types: [published]
-  # A release published by GITHUB_TOKEN does not trigger a release event.
+  # Pages permits deployments from main only. A release event runs on the
+  # tag, so refresh downloads from the default branch after the release job.
   workflow_run:
     workflows: [Release]
     types: [completed]
