@@ -58,7 +58,7 @@ window.addEventListener("message", event => {
 
 const sections = [...document.querySelectorAll("nav a, .nav-download")];
 function markSection() {
-  const current = sections.find(link => link.hash === location.hash);
+  const current = sections.find(link => link.hash && link.hash === location.hash);
   for (const link of sections) {
     if (link === current) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");

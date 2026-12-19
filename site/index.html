@@ -7,6 +7,7 @@
   <meta name="description" content="Glossy 是一款免费开源的 Windows 翻译工具。下载 Windows 安装包或便携版，了解本地 OCR、在线翻译、中英离线翻译和常用快捷键。">
   <link rel="icon" href="./logo.png">
   <link rel="stylesheet" href="./style.css">
+  <script src="./download.js" defer></script>
   <script src="./site.js" defer></script>
 </head>
 <body id="top">
@@ -24,10 +25,10 @@
 <header><div class="wrap bar">
   <a href="#top" class="brand"><img src="./logo.png" alt="">Glossy</a>
   <nav aria-label="主导航">
-    <a href="#features">功能指南</a><a href="#start">快速上手</a><a href="#keys">快捷键</a><a href="#faq">常见问题</a>
+    <a href="#features">功能总览</a><a href="./guide.html">使用指南</a><a href="#changes">更新日志</a><a href="#about">关于</a>
   </nav>
   <div class="links">
-    <a class="sponsor" href="https://afdian.com/a/Glossy"><svg><use href="#heart"/></svg>赞助</a>
+    <a class="sponsor" href="./support.html"><svg><use href="#heart"/></svg>赞助</a>
     <a href="https://github.com/SpencerZXWu/Glossy" aria-label="GitHub 仓库"><svg><use href="#github"/></svg></a>
     <a class="nav-download" href="#download">下载</a>
   </div>
@@ -37,13 +38,13 @@
   <svg id="waves" viewBox="0 0 1500 600" preserveAspectRatio="none" aria-hidden="true"></svg>
   <div class="wrap intro">
     <div class="copy">
-      <a class="version" href="https://github.com/SpencerZXWu/Glossy/releases/tag/v3.1.1">
+      <a class="version" href="#changes">
         <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="11" ry="4.5" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r="1"/></svg>
         <span>v3.1.1</span> 钇 Yttrium <svg><use href="#arrow"/></svg>
       </a>
       <h1>划词即译，<br><span>专注阅读。</span></h1>
       <p>Glossy 是一款免费开源的 Windows 翻译工具。<br>本地 OCR 提取文字，在线翻译或离线中英互译。</p>
-      <div class="actions"><a class="btn primary" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/Glossy_3.1.1_x64-setup.exe"><svg><use href="#down"/></svg>下载 Windows 版</a><a class="btn" href="#start">快速上手 <svg><use href="#arrow"/></svg></a></div>
+      <div class="actions"><a class="btn primary" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/Glossy_3.1.1_x64-setup.exe"><svg><use href="#down"/></svg>下载 Windows 版</a><a class="btn" href="./guide.html">使用指南 <svg><use href="#arrow"/></svg></a></div>
       <div class="meta">Windows 11 · x64 <i></i> <a href="#download">便携版 / MSI</a></div>
     </div>
     <div class="demo" aria-label="划词翻译示例">
@@ -63,11 +64,17 @@
   </div>
 </section>
 <section id="features" class="wrap block">
-  <div class="section-title"><h2>功能指南</h2><a href="#keys">查看快捷键 <svg><use href="#arrow"/></svg></a></div>
+  <div class="section-title"><h2>功能总览</h2><a href="./guide.html">查看使用指南 <svg><use href="#arrow"/></svg></a></div>
   <div class="grid">
     <details id="screenshot"><summary><svg><use href="#scan"/></svg>本地 OCR</summary><p>在「离线资源」下载识别引擎和语言包，按 <kbd>Ctrl + Alt + Q</kbd> 框选屏幕文字。识别在本机完成，截图不上传。需要译文时，先选好在线或离线翻译服务。</p></details>
     <details><summary><svg><use href="#cursor"/></svg>在线翻译</summary><p>选中文字并点击 Glossy 图标，或在「文本翻译」中输入文字后按 Enter。百度、有道、DeepSeek 和彩云小译会联网处理原文。</p></details>
     <details><summary><svg><use href="#offline"/></svg>离线翻译</summary><p>在「离线资源」下载所需方向的中英翻译包，选择「离线 — 本机翻译」。从 3.1.1 起，原文只在本机处理，不查在线词典，失败也不会自动联网翻译。</p></details>
+  </div>
+  <div class="directory">
+    <div><h3>获取文字</h3><a href="./guide.html#select">划词与剪贴板</a><a href="./guide.html#ocr">截图识别</a><a href="./guide.html#type">输入与换行</a></div>
+    <div><h3>选择服务</h3><a href="./guide.html#online">在线翻译与语言</a><a href="./guide.html#offline">中英离线包</a><a href="./guide.html#api">自定义 API</a></div>
+    <div><h3>阅读与复习</h3><a href="./guide.html#popup">置顶、复制与替换</a><a href="./guide.html#read">朗读与单位换算</a><a href="./guide.html#words">历史与生词自测</a></div>
+    <div><h3>个性化设置</h3><a href="./guide.html#keys">快捷键与忽略程序</a><a href="./guide.html#look">外观与动效</a><a href="./guide.html#backup">备份与更新</a></div>
   </div>
 </section>
 <section class="band"><div class="wrap paired block">
@@ -75,7 +82,7 @@
     <ol>
       <li><b>下载并打开 Glossy</b><p>选择下方的 EXE 安装包。首次打开后，确认「常规与划词」中的划词翻译已开启。</p></li>
       <li><b>选好语言和翻译服务</b><p>在「翻译服务」选择目标语言。普通文本可以选在线服务，私密文本请先下载离线包并切换到离线翻译。</p></li>
-      <li><b>试着翻译一句话</b><p>回到正在阅读的网页，选中文字并点击 Glossy 图标。看完按 Esc 收起弹窗，继续阅读。</p></li>
+      <li><b>试着翻译一句话</b><p>回到正在阅读的网页，选中文字并点击 Glossy 图标。看完按 Esc 收起弹窗，继续阅读。<a href="#faq">遇到问题？</a></p></li>
     </ol>
   </div>
   <div id="keys"><h2>默认快捷键</h2>
@@ -98,13 +105,27 @@
   <details><summary>下载后 Windows 提示未知发布者怎么办？</summary><p>当前安装包没有代码签名。请核对下载来源，在 PowerShell 中用 <code>Get-FileHash 文件路径</code> 计算 SHA-256，与下方的校验文件对照。如果不一致，请勿运行。</p></details>
 </section>
 <section class="band" id="download"><div class="wrap block">
-  <div class="section-title"><h2>下载 Glossy</h2><a href="https://github.com/SpencerZXWu/Glossy/releases">版本记录 <svg><use href="#arrow"/></svg></a></div>
+  <div class="section-title"><h2>下载 Glossy</h2><a href="https://github.com/SpencerZXWu/Glossy/releases">全部发行版 <svg><use href="#arrow"/></svg></a></div>
   <div class="grid">
     <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/Glossy_3.1.1_x64-setup.exe">安装版 EXE <svg><use href="#down"/></svg><small>推荐个人使用，按向导完成安装。</small></a>
     <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/Glossy_3.1.1_x64_portable.zip">便携版 ZIP <svg><use href="#down"/></svg><small>完整解压后运行 glossy.exe，保留同目录的 DLL 文件。</small></a>
     <a class="package" href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/Glossy_3.1.1_x64_en-US.msi">部署版 MSI <svg><use href="#down"/></svg><small>适合通过安装脚本或组策略批量部署。</small></a>
   </div>
   <p>Windows 11 x64 · 需要 WebView2 <a href="https://github.com/SpencerZXWu/Glossy/releases/download/v3.1.1/SHA256SUMS.txt">SHA-256 校验文件</a></p>
+</div></section>
+<section class="wrap block" id="changes">
+  <div class="section-title"><h2>更新日志</h2><a href="https://github.com/SpencerZXWu/Glossy/releases">全部版本 <svg><use href="#arrow"/></svg></a></div>
+  <div class="timeline">
+    <article><div><a href="https://github.com/SpencerZXWu/Glossy/releases/tag/v3.1.1">3.1.1</a><time>2026-12-19</time></div><div><h3>离线翻译，原文留在本机</h3><p>离线时不再联网查词、补译上下文或查询汇率。模型出错时直接提示，切换服务也不会自动重发原文。</p></div></article>
+    <article><div><a href="https://github.com/SpencerZXWu/Glossy/releases/tag/v3.1.0">3.1.0</a><time>2026-12-18</time></div><div><h3>新增 DeepSeek 和彩云小译</h3><p>启动通知跟随主题配色。设置中的电子转得更慢，操作控件时会进一步减速。</p></div></article>
+    <article><div><a href="https://github.com/SpencerZXWu/Glossy/releases/tag/v3.0.0">3.0.0</a><time>2026-12-18</time></div><div><h3>钇 Yttrium · 重新整理设置与快捷键</h3><p>改善划词响应和英文 OCR 分词。输入文字后按 Enter 翻译，Shift + Enter 换行。自定义服务支持额外 JSON 参数。</p></div></article>
+  </div>
+</section>
+<section id="about" class="band"><div class="wrap block about">
+  <div><h2>关于 Glossy</h2><p>Glossy 是一款免费开源的 Windows 桌面翻译工具，由 SpencerZXWu 维护，采用 MIT 许可证。你可以在阅读时划词、从图片里提取文字，或用本机模型翻译私密内容。</p>
+  <p>从 3.0 起，Glossy 的大版本按元素周期表命名。第一站是第 39 号元素钇，设置背景中也藏着它的原子模型。</p>
+  <div class="resources"><a href="https://github.com/SpencerZXWu/Glossy">源代码 ↗</a><a href="https://github.com/SpencerZXWu/Glossy/issues">反馈问题 ↗</a><a href="https://github.com/SpencerZXWu/Glossy/blob/main/PRIVACY.md">隐私说明 ↗</a><a href="./support.html">支持项目 →</a></div></div>
+  <div class="element" aria-hidden="true"><small>39</small>钇<span>Yttrium</span></div>
 </div></section>
 </main>
 <footer class="wrap"><span>Glossy · MIT License</span><a href="https://github.com/SpencerZXWu/Glossy">GitHub</a><a href="https://afdian.com/a/Glossy">爱发电</a><a href="#top">回到顶部 ↑</a></footer>

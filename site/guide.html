@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>使用指南 · Glossy</title>
+  <meta name="description" content="从安装到划词、截图 OCR、离线翻译和生词本，按任务查找 Glossy 的操作方法。">
+  <link rel="icon" href="./logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./guide.js" defer></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.6 12.4C-1.7 6.6 6.3-.7 12 5.6 17.7-.7 25.7 6.6 20.4 12.4Z"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 10V8h8v2m-4-2v8m-2 0h4"/></symbol>
+  <symbol id="cursor" viewBox="0 0 24 24"><path d="m4 3 6 18 3-8 8-3Z"/></symbol>
+  <symbol id="offline" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M9 10l2 2 4-4"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a href="./" class="brand"><img src="./logo.png" alt="">Glossy</a>
+  <nav aria-label="主导航">
+    <a href="./#features">功能总览</a><a aria-current="page" href="./guide.html">使用指南</a><a href="./#changes">更新日志</a><a href="./#about">关于</a>
+  </nav>
+  <div class="links">
+    <a class="sponsor" href="./support.html"><svg><use href="#heart"/></svg>赞助</a>
+    <a href="https://github.com/SpencerZXWu/Glossy" aria-label="GitHub 仓库"><svg><use href="#github"/></svg></a>
+    <a class="nav-download" href="./#download">下载</a>
+  </div>
+</div></header>
+<main class="wrap manual">
+  <aside>
+    <h1>使用指南</h1>
+    <input id="search" type="search" placeholder="搜索功能或快捷键" aria-label="搜索使用指南">
+    <div class="toc">
+      <a href="#install">安装与首次运行</a>
+      <a href="#select">划词与剪贴板</a>
+      <a href="#ocr">用本地 OCR 识别截图</a>
+      <a href="#type">输入、换行与翻译</a>
+      <a href="#online">在线翻译与语言选择</a>
+      <a href="#offline">下载中英离线翻译包</a>
+      <a href="#api">自定义 API 与密钥</a>
+      <a href="#popup">置顶、复制与替换</a>
+      <a href="#read">朗读、上下文与单位换算</a>
+      <a href="#words">查找历史、收藏与自测</a>
+      <a href="#keys">录制快捷键与忽略程序</a>
+      <a href="#look">外观与弹窗动效</a>
+      <a href="#backup">设置备份与版本更新</a>
+    </div>
+    <a class="more" href="./#faq">常见问题 →</a>
+  </aside>
+  <div class="chapters">
+    <p id="matches" role="status"></p>
+    <section id="install">
+      <small>新手推荐　/　01</small>
+      <h2>安装与首次运行</h2>
+      <ol><li><p>在首页下载 Windows 11 x64 安装版 EXE。升级前，先从任务栏托盘退出旧版，再按安装向导操作。使用 ZIP 时请将整个目录解压后运行 glossy.exe，保留同目录的 WebView2Loader.dll。MSI 适合统一部署。</p></li>
+          <li><p>安装包尚未签名。可在下载目录打开 PowerShell，输入 <code>Get-FileHash .\文件名.exe</code>，把文件名换成实际名称，对照下载区的 SHA-256 校验文件。若结果不同，请勿运行。</p></li>
+          <li><p>打开后按 <kbd>Ctrl + Alt + G</kbd> 进入设置。关闭设置窗口后 Glossy 仍驻留系统托盘。</p></li></ol>
+    </section>
+    <section id="select">
+      <small>获取文字　/　02</small>
+      <h2>划词与剪贴板</h2>
+      <ol><li><p>打开「常规与划词」中的划词翻译。在浏览器里双击一个英文单词，或拖动选中一句话，点击选区附近的 Glossy 图标即可查看译文。</p></li>
+          <li><p>也可以选好文字后直接按 <kbd>Ctrl + Alt + C</kbd>。未选中文字时会读取剪贴板。翻译敏感内容前，请先切换到<a href="#offline">离线服务</a>。</p></li>
+          <li><p>图标没出现？默认忽略少于两个字符的选区。检查最短长度、原文语言和忽略程序列表。图片上的文字请用截图识别。</p></li></ol>
+    </section>
+    <section id="ocr">
+      <small>获取文字　/　03</small>
+      <h2>用本地 OCR 识别截图</h2>
+      <ol><li><p>打开「离线资源」，下载识别引擎和与图片文字对应的语言包。识别包用于读出文字，离线翻译还需要单独的翻译包。</p></li>
+          <li><p>按 <kbd>Ctrl + Alt + Q</kbd> 或点击翻译弹窗里的相机，拖动框选文字。按 Esc 或点击鼠标右键取消。</p></li>
+          <li><p>识别后检查结果，尤其是英文单词之间的空格。可以只复制文字，也可以继续翻译。截图在本机识别，选择在线翻译时识别出的文字会发送给在线服务。</p></li></ol>
+    </section>
+    <section id="type">
+      <small>获取文字　/　04</small>
+      <h2>输入、换行与翻译</h2>
+      <ol><li><p>打开「文本翻译」，粘贴或输入文字。默认按 <kbd>Enter</kbd> 翻译，按 <kbd>Shift + Enter</kbd> 换行。想改回其他组合键，可在「快捷键」修改确认键。</p></li>
+          <li><p>识别的语言不对时，可以手动选原文语言与目标语言。使用交换按钮可反向翻译。</p></li></ol>
+    </section>
+    <section id="online">
+      <small>选择服务　/　05</small>
+      <h2>在线翻译与语言选择</h2>
+      <ol><li><p>在「翻译服务」选择目标语言和百度、有道、DeepSeek 或彩云小译。源语言可自动识别。使用彩云小译时，原文或译文需选择简体或繁体中文。</p></li>
+          <li><p>公共服务有使用额度。遇到繁忙或额度用尽时，可换用其他服务，或下载离线包。在线翻译会将原文发送到相应服务，涉及隐私的内容请先切换离线。</p></li></ol>
+    </section>
+    <section id="offline">
+      <small>选择服务　/　06</small>
+      <h2>下载中英离线翻译包</h2>
+      <ol><li><p>请使用 3.1.1 或更高版本。旧版可能联网查词或在本地模型出错后转用在线服务。</p></li>
+          <li><p>在「离线资源」找到需要的方向，例如英语译中文。下载完成后，在「翻译服务」选「离线 — 本机翻译」。需要双向互译时，两个方向都要下载。</p></li>
+          <li><p>此模式只翻译原文，不查询在线词典、上下文译文和汇率。翻译失败时检查语言方向和安装状态。切换到在线服务后，需主动重新翻译才会提交之前的原文。</p></li></ol>
+    </section>
+    <section id="api">
+      <small>选择服务　/　07</small>
+      <h2>自定义 API 与密钥</h2>
+      <ol><li><p>已有个人翻译账户时，在「翻译服务」填写对应的百度 APP ID 和密钥，或填写兼容接口的 API 地址、密钥和模型，再选用该服务。</p></li>
+          <li><p>额外请求参数使用 JSON 对象，例如 <code>{&quot;temperature&quot;:0.2}</code>。只填写接口支持的字段。若请求失败，可先清空额外参数再试。</p></li>
+          <li><p>密钥由当前 Windows 账户加密。原文直接发往所选服务，费用由对应账户承担。不要将密钥放进反馈截图。</p></li></ol>
+    </section>
+    <section id="popup">
+      <small>阅读与复习　/　08</small>
+      <h2>置顶、复制与替换</h2>
+      <ol><li><p>点图钉让弹窗停留在屏幕上，方便对照阅读。原文和译文旁各有复制和朗读按钮。读完可取消置顶，按 Esc 关闭。</p></li>
+          <li><p>在可编辑的输入框中划词翻译，确认原选区仍然有效后，再点击弹窗底部的替换按钮。只读网页或不支持替换的应用，可复制译文后手动粘贴。</p></li></ol>
+    </section>
+    <section id="read">
+      <small>阅读与复习　/　09</small>
+      <h2>朗读、上下文与单位换算</h2>
+      <ol><li><p>点击文字旁的扬声器朗读，再点一次停止。在「阅读辅助」调整语速。朗读使用 Windows 语音，缺少相应语言的语音时可先检查系统设置。</p></li>
+          <li><p>在线划词时可结合所在句子理解单词。部分应用无法提供上下文。在「单位换算」打开需要的换算项目，翻译含数值和单位的句子时查看结果。离线模式不会查询汇率。</p></li></ol>
+    </section>
+    <section id="words">
+      <small>阅读与复习　/　10</small>
+      <h2>查找历史、收藏与自测</h2>
+      <ol><li><p>点译文卡片上的星标，将内容存入「生词本」。也可以在「历史记录」搜索过去的译文，再点星标补收藏。</p></li>
+          <li><p>在「生词本」按单词或译文搜索。打开「隐藏译文」，先自己回忆意思，再点击条目查看答案。再次点星标可以取消收藏。</p></li>
+          <li><p>在「历史记录」调整保留条数，或使用清空按钮删除历史。</p></li></ol>
+    </section>
+    <section id="keys">
+      <small>个性化设置　/　11</small>
+      <h2>录制快捷键与忽略程序</h2>
+      <ol><li><p>在「快捷键」找到要修改的操作，点击「录制」，按下新的组合键。如果快捷键被其他软件占用，换一个组合后再试。</p></li>
+          <li><p>不想在某个软件里触发划词？在「常规与划词」找到「以下程序中不翻译」，按提示选取目标窗口。以后可从列表移除。</p></li></ol>
+    </section>
+    <section id="look">
+      <small>个性化设置　/　12</small>
+      <h2>外观与弹窗动效</h2>
+      <ol><li><p>在「外观与弹窗」调整深浅主题、强调色、文字大小、弹窗宽度、不透明度和自动关闭时间。阅读时看不清背景上的文字，可以提高不透明度。</p></li>
+          <li><p>如果原子背景或弹窗动画影响专注，可以在动效设置中分别关闭对应选项。</p></li></ol>
+    </section>
+    <section id="backup">
+      <small>个性化设置　/　13</small>
+      <h2>设置备份与版本更新</h2>
+      <ol><li><p>在「备份与恢复」选择导出，保存好「文档」目录中的 <code>glossy-settings.json</code>。恢复时选择导入并打开备份文件。这是设置备份，重要的生词和历史请另行保存。</p></li>
+          <li><p>在「关于与更新」查看版本号。也可以打开<a href="./#changes">更新日志</a>了解变化，到<a href="./#download">下载区</a>获取最新版。</p></li></ol>
+    </section>
+    <p>仍然无法解决？<a href="https://github.com/SpencerZXWu/Glossy/issues">在 GitHub 反馈问题 ↗</a></p>
+  </div>
+</main>
+<footer class="wrap"><span>Glossy · MIT License</span><a href="https://github.com/SpencerZXWu/Glossy">GitHub</a><a href="https://afdian.com/a/Glossy">爱发电</a><a href="#top">回到顶部 ↑</a></footer>
+</body></html>
