@@ -7,7 +7,9 @@
 [![CI](https://github.com/SpencerZXWu/Glossy/actions/workflows/ci.yml/badge.svg)](https://github.com/SpencerZXWu/Glossy/actions/workflows/ci.yml)
 ![Total Downloads](https://img.shields.io/github/downloads/SpencerZXWu/Glossy/total)
 
-[官网与使用指南](https://spencerzxwu.github.io/Glossy/) · [下载](#download_cn) · [English](#en) · [反馈问题](https://github.com/SpencerZXWu/Glossy/issues) · [爱发电](https://afdian.com/a/Glossy)
+[官网与使用指南](https://spencerzxwu.github.io/Glossy/) · [下载](#download_cn) · [Download](#download_en)
+
+[English](#en) · [反馈问题](https://github.com/SpencerZXWu/Glossy/issues) · [爱发电](https://afdian.com/a/Glossy)
 
 <a id="zh-cn"></a>
 
