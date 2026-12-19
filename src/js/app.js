@@ -1743,13 +1743,11 @@
   /**
    * The services the list under the chosen one may hold.
    *
-   * `offline` is left out of it: it is a choice the reader makes rather than a
-   * substitution the app makes for them, so it is never offered as a fallback
-   * and a file that names it there has it dropped on the next save — which is
-   * what the backend's `service_order` is written to expect.
+   * Offline can be an online service's fallback. Selecting Offline as the
+   * primary service still prevents outgoing fallback requests.
    */
   function fallbackServices() {
-    return offeredServices().filter(id => id !== "offline");
+    return offeredServices();
   }
 
   /** Keeps every service once, and drops anything this build does not offer. */
@@ -1776,8 +1774,8 @@
   function fallbackFor(service) {
     const known = normalizeFallbackOrder(fallbackOrder);
     const others = fallbackServices().filter((id) => id !== service);
-    return others
-      .filter((id) => known.indexOf(id) !== -1)
+    return known
+      .filter((id) => others.indexOf(id) !== -1)
       .concat(others.filter((id) => known.indexOf(id) === -1));
   }
 
@@ -3887,4 +3885,68 @@
       rememberUpdate((event && event.payload) || null);
     });
   })();
+
+  let unitCatalogLoaded = false;
+  async function loadUnitDetails(refresh = false) {
+    const button = $("refreshRates");
+    button.disabled = true;
+    $("rateStatus").textContent = Glossy.i18n.t("units.loading");
+    try {
+      const data = await Glossy.invoke("unit_details", { refresh });
+      const catalog = $("unitCatalog");
+      catalog.textContent = "";
+      const groups = new Map();
+      for (const unit of data.units || []) {
+        if (!groups.has(unit.category)) groups.set(unit.category, []);
+        groups.get(unit.category).push(unit);
+      }
+      for (const [category, units] of groups) {
+        const group = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = Glossy.i18n.t("units.category." + category);
+        group.appendChild(title);
+        for (const unit of units) {
+          const row = document.createElement("p");
+          row.textContent = unit.unit + " · " + unit.aliases.join(" / ");
+          group.appendChild(row);
+        }
+        catalog.appendChild(group);
+      }
+      const rates = data.rates;
+      const table = document.createElement("table");
+      for (const c of data.currencies || []) {
+        const row = document.createElement("tr");
+        const name = document.createElement("th");
+        name.textContent = c.code + " (" + c.symbol + ") · " + c.aliases.join(" / ");
+        const value = document.createElement("td");
+        const number = c.code === "CNY" && rates ? 1 : rates?.values?.[c.code];
+        value.textContent = Number.isFinite(number) ? Number(number).toLocaleString(undefined, { maximumSignificantDigits: 7 }) : "—";
+        row.append(name, value); table.appendChild(row);
+      }
+      $("currencyRates").replaceChildren(table);
+      $("rateStatus").textContent = rates
+        ? [rates.source, rates.date || "", new Date(rates.fetched * 1000).toLocaleString(), rates.stale ? Glossy.i18n.t("units.cachedRates") : "", Glossy.i18n.t("units.marketNote")].filter(Boolean).join(" · ")
+        : Glossy.i18n.t("units.noRates");
+      unitCatalogLoaded = true;
+    } catch (error) {
+      $("rateStatus").textContent = Glossy.i18n.t("units.refreshFailed");
+    } finally { button.disabled = false; }
+  }
+  $("unitDetails").addEventListener("toggle", () => {
+    if ($("unitDetails").open && !unitCatalogLoaded) loadUnitDetails();
+  });
+  $("refreshRates").addEventListener("click", () => loadUnitDetails(true));
+  $("restartApp").addEventListener("click", async () => {
+    $("restartApp").disabled = true;
+    try {
+      clearTimeout(saveTimer);
+      pending = false;
+      await Glossy.invoke("save_settings", { settings: collect() });
+      await Glossy.invoke("restart_app");
+    } catch (error) {
+      showToast(Glossy.errorMessage(error));
+      $("restartApp").disabled = false;
+    }
+  });
+
 })(window.Glossy);

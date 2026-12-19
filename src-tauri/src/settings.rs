@@ -967,7 +967,7 @@ impl Settings {
         let mut order = vec![active];
         if self.fallback_enabled && active != Service::Offline {
             for service in &self.fallback_order {
-                if *service != Service::Offline && !order.contains(service) {
+                if !order.contains(service) {
                     order.push(*service);
                 }
             }
@@ -1354,7 +1354,7 @@ impl Settings {
         let mut seen: Vec<Service> = Vec::new();
         self.fallback_order.retain(|service| {
             let usable = match service {
-                Service::Offline => false,
+                Service::Offline => true,
                 Service::ApiBaidu => baidu,
                 Service::ApiOpenAi => chat,
                 _ => true,
@@ -1810,17 +1810,20 @@ mod tests {
     }
 
     #[test]
-    fn the_fallback_order_never_reaches_for_the_offline_models() {
+    fn offline_can_be_an_online_services_fallback() {
         let settings = Settings {
             fallback_order: vec![Service::Offline, Service::Google, Service::Offline],
             ..Settings::default()
         };
         let settings = settings.sanitized();
 
-        assert_eq!(settings.fallback_order, vec![Service::Google]);
+        assert_eq!(
+            settings.fallback_order,
+            vec![Service::Offline, Service::Google]
+        );
         assert_eq!(
             settings.service_order(),
-            vec![Service::CloudBaidu, Service::Google]
+            vec![Service::CloudBaidu, Service::Offline, Service::Google]
         );
     }
 
@@ -1891,7 +1894,11 @@ mod tests {
         settings.set_service(Service::CloudDeepSeek);
         assert_eq!(
             settings.service_order(),
-            vec![Service::CloudDeepSeek, Service::CloudCaiyun]
+            vec![
+                Service::CloudDeepSeek,
+                Service::CloudCaiyun,
+                Service::Offline
+            ]
         );
     }
 
@@ -2148,7 +2155,10 @@ mod tests {
              \"fallbackOrder\":[\"google\",\"api-baidu\",\"api-openai\",\"offline\"]}",
         );
 
-        assert_eq!(settings.fallback_order, vec![Service::Google]);
+        assert_eq!(
+            settings.fallback_order,
+            vec![Service::Google, Service::Offline]
+        );
     }
 
     #[test]

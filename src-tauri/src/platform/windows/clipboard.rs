@@ -410,7 +410,6 @@ pub fn capture_selection(restore: bool) -> (Capture, Option<Pending>) {
     // text is waited for rather than read once - but only for as long as it
     // takes to appear.
     let captured = read_copied_text_settled();
-
     let result = match captured {
         Some(text) if !text.trim().is_empty() => Capture::Text(text),
         _ => Capture::NoSelection,

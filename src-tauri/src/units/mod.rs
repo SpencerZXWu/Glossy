@@ -546,6 +546,19 @@ fn has_kana(text: &str) -> bool {
     text.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c))
 }
 
+pub async fn details(cache: Option<&Path>, refresh: bool) -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let rates = currency::snapshot(&client, cache, refresh).await?;
+    Ok(serde_json::json!({
+        "units": UNITS.iter().map(|u| serde_json::json!({"unit": u.display, "category": u.category.as_str(), "aliases": u.aliases})).collect::<Vec<_>>(),
+        "currencies": CURRENCIES.iter().map(|c| serde_json::json!({"code":c.code,"symbol":c.symbol,"aliases":c.aliases})).collect::<Vec<_>>(),
+        "rates": rates
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

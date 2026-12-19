@@ -502,6 +502,8 @@
           await navigator.clipboard.writeText(input.text || "").catch(() => {});
         }
         return true;
+      case "unit_details": return {units:[], currencies:[], rates:null};
+      case "restart_app": return true;
       case "read_clipboard":
         // The preview reads the browser clipboard; the app reads the Windows one.
         if (!navigator.clipboard || !navigator.clipboard.readText) return "";

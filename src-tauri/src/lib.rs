@@ -307,12 +307,26 @@ async fn translate_text(
     Ok(result)
 }
 
+#[tauri::command]
+async fn unit_details(refresh: Option<bool>) -> Result<serde_json::Value, String> {
+    let directory = settings::data_dir();
+    units::details(directory.as_deref(), refresh.unwrap_or(false)).await
+}
+
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
 /// Adds the unit conversions of a translation to its result.
 ///
 /// Best effort: the card is complete without them, so a failure (or a machine
 /// that is offline) simply leaves the list empty.
 async fn attach_conversions(app: &AppHandle, settings: &Settings, result: &mut TranslationResult) {
-    if settings.service() == Service::Offline || !settings.units_enabled {
+    if settings.service() == Service::Offline
+        || result.provider == "offline"
+        || !settings.units_enabled
+    {
         return;
     }
     let Ok(client) = translate::client() else {
@@ -1027,6 +1041,8 @@ pub fn run() {
             service_languages,
             set_target_lang,
             read_clipboard,
+            unit_details,
+            restart_app,
             history_list,
             history_clear,
             history_remove,

@@ -444,7 +444,8 @@ pub async fn translate(
     result.source_lang = normalize_lang_code(&result.source_lang);
 
     // Translating a language into itself just echoes the selection back.
-    if !forced
+    if result.provider != "offline"
+        && !forced
         && same_language(&result.source_lang, &target)
         && resembles(&result.translation, text)
     {

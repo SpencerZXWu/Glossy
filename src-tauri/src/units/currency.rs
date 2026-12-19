@@ -340,6 +340,28 @@ fn iso_date(text: &str) -> Option<String> {
     Some(format!("{year:04}-{month:02}-{day:02}"))
 }
 
+pub async fn snapshot(
+    client: &reqwest::Client,
+    cache: Option<&Path>,
+    refresh: bool,
+) -> Result<Value, String> {
+    let table = if refresh {
+        let table = fetch(client, "CNY", None)
+            .await
+            .ok_or_else(|| "Could not refresh exchange rates. Please try again.".to_string())?;
+        remember("CNY", &table, cache);
+        Some(table)
+    } else {
+        remembered("CNY", cache)
+    };
+    Ok(match table {
+        Some(table) => {
+            serde_json::json!({"base":"CNY","source":table.source,"date":table.date,"fetched":table.fetched,"stale":table.age() >= FRESH,"values":table.rates})
+        }
+        None => Value::Null,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

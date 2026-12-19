@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.3.2] 钇 Yttrium - 2026-12-19
+
+- 重启按钮统一为透明胶囊，文本翻译页服务选择栏缩小至 32px，文字水平和垂直居中。
+
+- 修复备用顺序保存后恢复默认排序的问题，允许离线翻译加入备用队列。主动选择离线时仍不联网回退。
+- 单位详情支持折叠，直接列出转换目录中的全部单位和别名；可手动刷新支持货币相对人民币的参考汇率并显示来源和日期。
+- 标题栏新增重启整个应用的按钮，重启前保存设置。
+- 划词改由实际复制结果判断，不再被文本选区接口的否定结果拦截；保留文件拖放格式黑名单，纯图片没有文本时不显示图标。
+
 ## [3.3.1] 钇 Yttrium - 2026-12-19
 
 - 新增云端服务可参与备用服务排序和故障切换，离线翻译保持本机处理。

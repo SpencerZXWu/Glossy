@@ -19,6 +19,7 @@
         </div>
         <div class="topbar-tools">
           <span class="hint" role="status" id="savedState"></span>
+          <button type="button" class="status" id="restartApp" data-i18n="app.restart">Restart</button>
           <button type="button" class="status" id="status" data-tone="ok" role="switch" aria-checked="true" aria-label="Selection translation" data-i18n-aria-label="status.switch">
             <span class="dot" aria-hidden="true"></span>
             <span id="statusText" data-i18n="status.listening">Selection on</span>
@@ -533,6 +534,7 @@
             <div class="options">
               <label class="check"><input type="checkbox" id="fallbackEnabled" /><span data-i18n="option.fallback">Ask another service when the chosen one fails</span></label>
             </div>
+            <p class="hint" data-i18n="selection.clipboardPolicy">Copied content determines whether the icon appears.</p>
             <p class="hint" data-i18n="fallback.hint">If the first service fails, Glossy tries the others in order.</p>
             <ul class="order" id="fallbackList" role="list"></ul>
           </section>
@@ -696,11 +698,17 @@
               <label class="check"><input type="checkbox" id="unitsEnabled" /><span data-i18n="option.units">Convert units and currencies</span></label>
             </div>
             <p class="hint" data-i18n="units.hint">Show familiar units for the target language. Exchange rates require internet access.</p>
+            <details id="unitDetails"><summary data-i18n="units.details">Units and exchange rates</summary>
             <div class="units-guide">
               <div><h3 data-i18n="units.measureTitle">Measurements</h3><p data-i18n="units.measureBody">Length, mass, volume, speed, area and temperature. For example, 12 ft ≈ 3.66 m and 100 °F ≈ 37.8 °C.</p></div>
               <div><h3 data-i18n="units.currencyTitle">Currencies</h3><p data-i18n="units.currencyBody">Convert recognized amounts to the currency associated with the target language. Rates require internet and may use cached data. Estimates are for reference.</p></div>
               <div><h3 data-i18n="units.displayTitle">Where to find results</h3><p data-i18n="units.displayBody">Results appear below the translation, up to four per card. English targets use imperial units, other targets use metric. Offline translation does not add conversions.</p></div>
             </div>
+            <div id="unitCatalog"></div>
+            <div class="rates-toolbar"><strong data-i18n="units.ratesTitle">1 CNY exchange rates</strong><button type="button" class="ghost" id="refreshRates" data-i18n="units.refresh">Refresh rates</button></div>
+            <p class="hint" id="rateStatus" role="status"></p><div id="currencyRates"></div>
+            </details>
+
           </section>
         </section>
         <section class="page" id="page-vocabulary" hidden>

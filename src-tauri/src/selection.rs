@@ -408,13 +408,9 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
     if platform::desktop::copy_target_is_shell() {
         return;
     }
-    // Editors may publish the new selection just after mouse-up.
-    let mut selected = platform::uia::has_selection();
-    if trigger == Trigger::Drag && selected == Some(false) {
-        std::thread::sleep(Duration::from_millis(45));
-        selected = platform::uia::has_selection().or(selected);
-    }
-    if !mouse_trigger_may_copy(trigger, selected) || !platform::desktop::is_foreground(foreground) {
+    // Clipboard contents decide eligibility. UI Automation can report a false
+    // negative for real text in browsers and custom editors.
+    if !platform::desktop::is_foreground(foreground) {
         return;
     }
 
@@ -532,25 +528,7 @@ fn preferred_text(selection: Capture, clipboard_text: Option<String>) -> Option<
     clipboard_text.filter(|text| !text.trim().is_empty())
 }
 
-/// True when a mouse trigger may go as far as pressing the copy shortcut.
-///
-/// A drag that selected a picture, a row of chat messages or a file in a list is
-/// not a text selection, and finding that out by pressing Ctrl+C is not
-/// harmless: the copy commits whatever the program was in the middle of — in a
-/// chat client it ends a multi-select — and puts an image on the clipboard until
-/// the restore reaches it. So the focused element is asked first whether it
-/// holds a selection at all, and a program that exposes no text to ask (a
-/// canvas, a custom-drawn list) is left to the copy exactly as before.
-///
-/// The hotkey is not gated: there the user pressed a key that means "translate
-/// what I have selected", and the copy is the only way to serve a program that
-/// keeps its text to itself.
-fn mouse_trigger_may_copy(trigger: Trigger, selection: Option<bool>) -> bool {
-    match trigger {
-        Trigger::Drag | Trigger::DoubleClick => selection != Some(false),
-    }
-}
-
+/// Applies the configured mouse triggers before examining copied content.
 fn allows(settings: &Settings, trigger: Trigger) -> bool {
     if !settings.enabled {
         return false;
@@ -582,7 +560,7 @@ fn long_enough(settings: &Settings, text: &str) -> bool {
 /// selection often leaves a run of digits, punctuation or the path of a file on
 /// the clipboard.
 fn selection_worth_translating(settings: &Settings, text: &str) -> bool {
-    long_enough(settings, text) && text.chars().any(char::is_alphabetic) && !looks_like_a_path(text)
+    long_enough(settings, text) && !looks_like_a_path(text)
 }
 
 /// True for the path of a file or folder, e.g. `C:\Windows` or `\\nas\share`.
@@ -608,20 +586,6 @@ mod tests {
             service: Service::Google,
             ..Settings::default()
         }
-    }
-
-    #[test]
-    fn a_drag_that_selected_no_text_never_presses_the_copy_shortcut() {
-        // The reported case: dragging over pictures in a chat client to pick
-        // several of them. The focused element says it holds no selection, so no
-        // copy is sent and the program's own multi-select is left alone.
-        assert!(!mouse_trigger_may_copy(Trigger::Drag, Some(false)));
-        assert!(!mouse_trigger_may_copy(Trigger::DoubleClick, Some(false)));
-        // A selection, or a program that exposes no text to ask, is copied as it
-        // always was.
-        assert!(mouse_trigger_may_copy(Trigger::Drag, Some(true)));
-        assert!(mouse_trigger_may_copy(Trigger::DoubleClick, Some(true)));
-        assert!(mouse_trigger_may_copy(Trigger::Drag, None));
     }
 
     #[test]
@@ -653,15 +617,15 @@ mod tests {
     }
 
     #[test]
-    fn a_selection_needs_a_letter_to_be_worth_translating() {
+    fn textual_numbers_and_symbols_are_valid_selections() {
         let settings = settings();
         assert!(selection_worth_translating(&settings, "hello"));
         assert!(selection_worth_translating(&settings, "你好"));
         assert!(selection_worth_translating(&settings, "3 apples"));
-        // Numbers, punctuation and symbols carry no language.
-        assert!(!selection_worth_translating(&settings, "1234"));
-        assert!(!selection_worth_translating(&settings, "12.34%"));
-        assert!(!selection_worth_translating(&settings, "->"));
+        // Textual numbers and symbols must not be mistaken for non-text formats.
+        assert!(selection_worth_translating(&settings, "1234"));
+        assert!(selection_worth_translating(&settings, "12.34%"));
+        assert!(selection_worth_translating(&settings, "->"));
     }
 
     #[test]
