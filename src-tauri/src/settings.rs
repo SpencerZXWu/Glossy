@@ -965,9 +965,9 @@ impl Settings {
     pub fn service_order(&self) -> Vec<Service> {
         let active = self.service();
         let mut order = vec![active];
-        if self.fallback_enabled && active != Service::Offline && !active.manual_cloud() {
+        if self.fallback_enabled && active != Service::Offline {
             for service in &self.fallback_order {
-                if !order.contains(service) {
+                if *service != Service::Offline && !order.contains(service) {
                     order.push(*service);
                 }
             }
@@ -1355,7 +1355,6 @@ impl Settings {
         self.fallback_order.retain(|service| {
             let usable = match service {
                 Service::Offline => false,
-                s if s.manual_cloud() => false,
                 Service::ApiBaidu => baidu,
                 Service::ApiOpenAi => chat,
                 _ => true,
@@ -1875,6 +1874,25 @@ mod tests {
             Settings::parse("{\"formatVersion\":2,\"palette\":\"solarized2\",\"fontScale\":130}");
         assert_eq!(unknown.palette, Palette::Default);
         assert_eq!(unknown.font_scale, 130);
+    }
+
+    #[test]
+    fn new_cloud_services_can_be_used_in_fallback_order() {
+        let mut settings = Settings {
+            fallback_order: vec![
+                Service::CloudDeepSeek,
+                Service::CloudCaiyun,
+                Service::Offline,
+            ],
+            ..Settings::default()
+        }
+        .sanitized();
+        assert!(settings.service_order().contains(&Service::CloudCaiyun));
+        settings.set_service(Service::CloudDeepSeek);
+        assert_eq!(
+            settings.service_order(),
+            vec![Service::CloudDeepSeek, Service::CloudCaiyun]
+        );
     }
 
     #[test]

@@ -99,9 +99,14 @@ jobs:
       - name: Cache the build directory
         uses: actions/cache@v4
         with:
-          path: src-tauri/target
-          key: target-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: target-${{ runner.os }}-
+          path: |
+            src-tauri/target/release
+            !src-tauri/target/release/incremental
+            !src-tauri/target/release/bundle
+          key: target-release-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            target-release-${{ runner.os }}-
+            target-${{ runner.os }}-
 
       - name: Set up Node
         uses: actions/setup-node@v4

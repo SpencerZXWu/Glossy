@@ -3234,3 +3234,23 @@ input:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Accent options share the settings card style and expose their names. */
+.accents{align-items:stretch;gap:12px}
+.accents__presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1;min-width:240px}
+.accent-option{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--g-radius-sm);background:var(--g-surface-solid);font-size:12px;cursor:pointer;transition:background .18s,border-color .18s}
+.accent-option:hover{background:var(--g-surface-hover)}
+.accent-option:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--g-surface-solid))}
+.accent-dot{width:22px;height:22px;flex:none}
+.accent-dot[data-selected="true"]{box-shadow:none}
+.accent-custom{display:flex;align-items:center;justify-content:center;padding:12px 16px;gap:8px;width:auto;height:auto;min-height:48px;border-radius:var(--g-radius-sm);border:1px solid var(--line);background:var(--g-surface-solid);font-size:12px}
+.accent-custom{align-self:flex-start}
+.accent-custom input{opacity:0}
+.accent-custom__mark{position:static;order:-1}
+.accent-custom[data-selected="true"]{box-shadow:none;border-color:var(--accent)}
+.units-guide{display:grid;gap:0;margin-top:14px;border:1px solid var(--line);border-radius:var(--g-radius-sm);overflow:hidden}
+.units-guide>div{padding:14px 16px}
+.units-guide>div+div{border-top:1px solid var(--line)}
+.units-guide h3{margin:0 0 6px;font-size:12px;font-weight:600}
+.units-guide p{margin:0;font-size:12px;line-height:1.8;color:var(--fg-soft)}
+@media(max-width:520px){.accents__presets{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;width:100%}.accents{flex-direction:column}}

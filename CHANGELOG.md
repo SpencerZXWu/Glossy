@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.3.1] 钇 Yttrium - 2026-12-19
+
+- 新增云端服务可参与备用服务排序和故障切换，离线翻译保持本机处理。
+- 强调色改为带名称的选择卡片，统一自定义颜色入口样式。
+- 单位换算页增加支持类型、示例、目标制式和汇率说明。
+- 测试与发布构建分别缓存，排除增量目录和安装包，减少 GitHub 缓存传输。
+
 ## [3.2.0] 钇 Yttrium - 2026-12-19
 
 - OCR 结果保持窗口位置，翻译前支持切换引擎并保留编辑内容。移除弹窗 Glossy 标志的悬浮光框。

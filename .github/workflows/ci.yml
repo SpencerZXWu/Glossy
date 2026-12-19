@@ -62,9 +62,14 @@ jobs:
       - name: Cache the build directory
         uses: actions/cache@v4
         with:
-          path: src-tauri/target
-          key: target-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: target-${{ runner.os }}-
+          path: |
+            src-tauri/target/debug
+            !src-tauri/target/debug/incremental
+            !src-tauri/target/debug/bundle
+          key: target-debug-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            target-debug-${{ runner.os }}-
+            target-${{ runner.os }}-
 
       # Fails when the version in tauri.conf.json (the one Tauri ships) is not the
       # one in package.json, package-lock.json, Cargo.toml and Cargo.lock.

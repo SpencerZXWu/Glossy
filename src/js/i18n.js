@@ -314,6 +314,12 @@
 
     "panel.units": "Units",
     "option.units": "Convert units and currencies",
+    "units.measureTitle": "Measurements",
+    "units.measureBody": "Length, mass, volume, speed, area and temperature. For example, 12 ft ≈ 3.66 m and 100 °F ≈ 37.8 °C.",
+    "units.currencyTitle": "Currencies",
+    "units.currencyBody": "Convert recognized amounts to the currency associated with the target language. Rates require internet and may use cached data. Estimates are for reference.",
+    "units.displayTitle": "Where to find results",
+    "units.displayBody": "Results appear below the translation, up to four per card. English targets use imperial units, other targets use metric. Offline translation does not add conversions.",
     "units.hint": "Show familiar units for the target language. Exchange rates require internet access.",
 
     "panel.language": "Translation defaults",
@@ -925,6 +931,12 @@
 
     "panel.units": "单位换算",
     "option.units": "自动换算单位和货币",
+    "units.measureTitle": "尺寸与数量",
+    "units.measureBody": "支持长度、重量、体积、速度、面积和温度。例如 12 ft ≈ 3.66 m，100 °F ≈ 37.8 °C。",
+    "units.currencyTitle": "货币与汇率",
+    "units.currencyBody": "将识别出的金额换算为目标语言对应的货币。汇率需要联网，可能使用缓存数据，金额仅供参考。",
+    "units.displayTitle": "在哪里查看",
+    "units.displayBody": "换算结果显示在译文下方，每张卡片最多四条。目标语言为英语时使用英制，其余语言使用公制。离线翻译不附加换算。",
     "units.hint": "按译文语言显示常用单位。汇率需联网查询。",
 
     "panel.language": "默认翻译设置",

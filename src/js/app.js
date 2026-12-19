@@ -592,7 +592,9 @@
       dot.dataset.selected = String(input.checked);
       dot.setAttribute("aria-hidden", "true");
 
-      label.append(input, dot);
+      const name = document.createElement("span");
+      name.textContent = Glossy.i18n.t("accent." + option.id);
+      label.append(input, dot, name);
       list.appendChild(label);
     }
 
@@ -887,7 +889,7 @@
 
   function syncService() {
     const service = els.service.value;
-    $("fallbackPanel").hidden = service === "offline" || Glossy.manualCloud(service);
+    $("fallbackPanel").hidden = service === "offline";
     $("offlineHint").hidden = service !== "offline";
     $("caiyunHint").hidden = service !== "cloud-caiyun";
     // The service chosen above is always asked first, so it cannot also sit in
@@ -1747,7 +1749,7 @@
    * what the backend's `service_order` is written to expect.
    */
   function fallbackServices() {
-    return offeredServices().filter(id => id !== "offline" && !Glossy.manualCloud(id));
+    return offeredServices().filter(id => id !== "offline");
   }
 
   /** Keeps every service once, and drops anything this build does not offer. */
