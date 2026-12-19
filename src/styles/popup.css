@@ -1128,3 +1128,9 @@ body[data-state="word"] .content > :is(.original,.translation) + .tools {
   margin: 0;
 }
 body[data-state="word"] .phonetic { margin-top: 1px; }
+
+/* Preserve authored line breaks in both source and translated text. */
+.original, .translation, .pair-source, .pair-translation, .context-source, .context-translation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

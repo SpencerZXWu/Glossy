@@ -30,6 +30,10 @@
     hotkeySettingsRecord: $("hotkeySettingsRecord"),
     hotkeySettingsClear: $("hotkeySettingsClear"),
     hotkeySettingsHint: $("hotkeySettingsHint"),
+    hotkeyOcrCopy: $("hotkeyOcrCopy"),
+    hotkeyOcrCopyRecord: $("hotkeyOcrCopyRecord"),
+    hotkeyOcrCopyClear: $("hotkeyOcrCopyClear"),
+    hotkeyOcrCopyHint: $("hotkeyOcrCopyHint"),
     hotkeyOcr: $("hotkeyOcr"),
     hotkeyOcrRecord: $("hotkeyOcrRecord"),
     hotkeyOcrClear: $("hotkeyOcrClear"),
@@ -355,6 +359,10 @@
       hint: els.hotkeySettingsHint,
       saved: "",
       recording: false,
+    },
+    {
+      name: "ocrCopy", key: "hotkeyOcrCopy", active: "hotkey.active.ocrCopy",
+      input: els.hotkeyOcrCopy, record: els.hotkeyOcrCopyRecord, clear: els.hotkeyOcrCopyClear, hint: els.hotkeyOcrCopyHint, saved: "", recording: false,
     },
     {
       name: "ocr",
@@ -2744,7 +2752,7 @@
   }
 
   function translateHighlighted() {
-    const picked = highlighted().replace(/\s+/g, " ").trim();
+    const picked = highlighted().trim();
     if (!picked) return;
     els.selectionHint.textContent = picked.length > 42 ? picked.slice(0, 42) + "…" : picked;
     // A brand new selection starts from the configured languages again, exactly
@@ -3035,6 +3043,9 @@
 
   // The screenshot is taken by the backend, which also owns the overlay the
   // region is drawn on; this window only starts it.
+  $("ocrCopyRun").addEventListener("click", async () => {
+    try { await Glossy.invoke("ocr_copy_start"); } catch (error) { showToast(Glossy.errorMessage(error)); }
+  });
   els.ocrRun.addEventListener("click", async () => {
     try {
       await Glossy.invoke("ocr_start");
@@ -3609,7 +3620,7 @@
     if (event.shiftKey || event.key === "a" || event.key === "A") translateHighlighted();
   });
   els.demoRun.addEventListener("click", () => {
-    const picked = highlighted().replace(/\s+/g, " ").trim();
+    const picked = highlighted().trim();
     runDemo(picked || els.demoText.value);
   });
   els.demoService.addEventListener("change", () => chooseService(els.demoService.value));

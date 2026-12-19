@@ -119,6 +119,7 @@
   /** Engine that translates right now; the language bar offers its languages. */
   let service = "";
   let offlineText = false;
+  let choosingService = false;
 
   function cardWidth() {
     const width = Number(preferences.popupWidth);
@@ -466,6 +467,7 @@
   }
 
   async function run(selection, replaceSelection = canOverwrite) {
+    const fromOcr = document.body.dataset.state === "recognized";
     const value = String(selection || "").trim();
     if (!value || (replaceSelection && value.length < minimumLength())) return;
 
@@ -495,7 +497,7 @@
     size = { width: 0, height: 0 };
     // A pinned card stays where it is; only a fresh, unpinned one follows the
     // cursor to the new selection.
-    await place(!pinned);
+    await place(!pinned && !fromOcr);
     if (mine !== ticket) return;
 
     try {
@@ -921,25 +923,25 @@
   /** Switches the engine and translates the same text through it. */
   async function chooseService(id) {
     closeServiceMenu();
-    const leavingOffline = offlineText && id !== "offline";
+    const pendingOcr = document.body.dataset.state === "recognized";
+    const ocrText = pendingOcr ? content.querySelector(".original")?.innerText || text : "";
+    choosingService = true;
     try {
       await Glossy.invoke("set_service", { id });
     } catch (error) {
       // The card keeps the translation it already has; the settings window is
       // where the choice is explained, and nothing here can improve on that.
+      choosingService = false;
       console.warn("glossy: could not switch the translation service", error);
       return;
     }
     service = id;
-    if (leavingOffline) {
-      text = "";
-      dismiss();
-      return;
-    }
+    choosingService = false;
     // A language the engine just left cannot stand in the bar any more, so the
     // next run goes back to the configured pair instead of asking for it.
     if (unserved(pair.source)) pair.source = AUTO;
     if (unserved(pair.target)) pair.target = null;
+    if (pendingOcr) { await showRecognized(ocrText); return; }
     if (text) run(text);
   }
 
@@ -1111,12 +1113,13 @@
       { sourceText: value },
       {
         provider: SERVICE_ENGINES[service],
+        onChooseService: toggleServiceMenu,
         confirmKey: preferences.confirmKey,
         onTranslate: (chosen) => run(chosen, false),
       },
     );
     size = { width: 0, height: 0 };
-    await place(!pinned);
+    await place(false);
     if (mine !== ticket) return;
     // No auto-close is scheduled: the reader is being asked a question, and a
     // card that takes itself away before it is answered is worse than no card.
@@ -1213,15 +1216,19 @@
     // the card on screen was drawn with the old one.
     const hadArrows = historyStepHandler() !== null;
     const previous = service;
+    const ownChoice = choosingService;
     preferences = { ...preferences, ...(event.payload || {}) };
     applyAppearance();
     applyLanguage();
     // The engine may have been switched in the settings window, and another
     // engine offers other languages; the labels of the bar are translated too.
     await loadService();
-    if (offlineText && previous === "offline" && service !== "offline") {
-      text = "";
-      dismiss();
+    if (!ownChoice && document.body.dataset.state === "recognized") {
+      await showRecognized(content.querySelector(".original")?.innerText || text);
+      return;
+    }
+    if (!ownChoice && offlineText && previous === "offline" && service !== "offline") {
+      await showBadge(text);
       return;
     }
     if (!langbar.hidden) showLanguages(current);

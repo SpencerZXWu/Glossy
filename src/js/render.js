@@ -389,9 +389,9 @@
     translate.addEventListener("click", submit);
     target.appendChild(translate);
 
-    // The engine that will answer is named without being choosable: switching
-    // it translates, and this card has exactly one way to start a translation.
-    foot(target, opts.provider);
+    // Picking a provider here only changes the choice. The explicit button
+    // submits the edited OCR text after the user has checked it.
+    foot(target, opts.provider, opts);
   }
 
   function result(target, value, options) {

@@ -631,6 +631,43 @@ const MAX_OUTPUT: usize = 200;
 /// under this.
 const MAX_INPUT: usize = 500;
 
+fn output_limit(input: usize) -> usize {
+    input
+        .saturating_mul(4)
+        .saturating_add(16)
+        .clamp(24, MAX_OUTPUT)
+}
+
+fn repeated_output(tokens: &[i64]) -> bool {
+    (1..=16).any(|n| {
+        tokens.len() >= n * 4
+            && tokens[tokens.len() - n * 4..]
+                .chunks_exact(n)
+                .all(|part| part == &tokens[tokens.len() - n..])
+    })
+}
+
+/// Exact technical abbreviations have stable local meanings. Keep matching
+/// case-sensitive so ordinary words such as "ram" still reach the model.
+fn technical_term(text: &str, source: &str, target: &str) -> Option<&'static str> {
+    if source != "en" || target != "zh-CN" {
+        return None;
+    }
+    match text.trim() {
+        "OCR" => Some("光学字符识别"),
+        "API" => Some("应用程序编程接口"),
+        "CPU" => Some("中央处理器"),
+        "GPU" => Some("图形处理器"),
+        "RAM" => Some("随机存取存储器"),
+        "ROM" => Some("只读存储器"),
+        "UI" => Some("用户界面"),
+        "GUI" => Some("图形用户界面"),
+        "SDK" => Some("软件开发工具包"),
+        "URL" => Some("统一资源定位符"),
+        _ => None,
+    }
+}
+
 /// One direction, loaded and ready.
 struct Model {
     encoder: ort::session::Session,
@@ -665,6 +702,17 @@ pub fn translate(text: &str, source: &str, target: &str) -> Result<TranslationRe
     }
     let pair = pair_for(source, target)
         .ok_or_else(|| "The offline pack translates Chinese and English only.".to_string())?;
+    if let Some(term) = technical_term(text, pair.source, pair.target) {
+        let mut result = TranslationResult::new(
+            classify::classify(text),
+            PROVIDER,
+            text,
+            &translate::normalize_lang_code(target),
+        );
+        result.translation = term.to_string();
+        result.source_lang = translate::normalize_lang_code(pair.source);
+        return Ok(result);
+    }
     let dir = dir()?;
     if !pair_ready_in(&dir, pair) {
         return Err(
@@ -685,7 +733,13 @@ pub fn translate(text: &str, source: &str, target: &str) -> Result<TranslationRe
         .map(|(_, model)| model)
         .ok_or_else(|| "The offline engine could not be opened.".to_string())?;
 
-    let translation = model.run(text)?;
+    let translation = translate_lines(text, |line| {
+        if let Some(term) = technical_term(line, pair.source, pair.target) {
+            Ok(term.to_string())
+        } else {
+            model.run(line)
+        }
+    })?;
     let mut result = TranslationResult::new(
         classify::classify(text),
         PROVIDER,
@@ -695,6 +749,24 @@ pub fn translate(text: &str, source: &str, target: &str) -> Result<TranslationRe
     result.translation = translation;
     result.source_lang = translate::normalize_lang_code(pair.source);
     Ok(result)
+}
+
+fn translate_lines(
+    text: &str,
+    mut run: impl FnMut(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split('\n')
+        .map(|line| {
+            if line.trim().is_empty() {
+                Ok(String::new())
+            } else {
+                run(line.trim())
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|lines| lines.join("\n"))
 }
 
 impl Model {
@@ -732,8 +804,14 @@ impl Model {
         // `encode` gives the pieces of the text alone; a Marian encoder expects
         // the sentence to end with the end piece, which the post-processor of
         // the shipped file would have added.
+        if ids.len() >= MAX_INPUT {
+            return Err(
+                "The text is too long for offline translation. Translate a shorter passage."
+                    .to_string(),
+            );
+        }
+        let limit = output_limit(ids.len());
         ids.push(EOS_ID);
-        ids.truncate(MAX_INPUT);
 
         let length = ids.len();
         let input = Tensor::from_array(([1usize, length], ids)).map_err(|error| {
@@ -755,26 +833,24 @@ impl Model {
 
         let mut written: Vec<i64> = Vec::new();
         let mut tokens: Vec<i64> = vec![PAD_ID];
-        for _ in 0..MAX_OUTPUT {
+        let mask = Tensor::from_array(([1usize, steps], vec![1i64; steps])).map_err(|error| {
+            format!("The translation could not be handed to the offline engine: {error}")
+        })?;
+        let memory = Tensor::from_array(([1usize, steps, width], memory)).map_err(|error| {
+            format!("The translation could not be handed to the offline engine: {error}")
+        })?;
+        for _ in 0..limit {
             let so_far = tokens.len();
             let input =
                 Tensor::from_array(([1usize, so_far], tokens.clone())).map_err(|error| {
-                    format!("The translation could not be handed to the offline engine: {error}")
-                })?;
-            let mask =
-                Tensor::from_array(([1usize, steps], vec![1i64; steps])).map_err(|error| {
-                    format!("The translation could not be handed to the offline engine: {error}")
-                })?;
-            let memory =
-                Tensor::from_array(([1usize, steps, width], memory.clone())).map_err(|error| {
                     format!("The translation could not be handed to the offline engine: {error}")
                 })?;
             let written_so_far = self
                 .decoder
                 .run(ort::inputs![
                     "input_ids" => input,
-                    "encoder_attention_mask" => mask,
-                    "encoder_hidden_states" => memory,
+                    "encoder_attention_mask" => &mask,
+                    "encoder_hidden_states" => &memory,
                 ])
                 .map_err(|error| {
                     format!("The offline engine could not translate the text: {error}")
@@ -799,12 +875,17 @@ impl Model {
                 }
             }
             if pick as i64 == EOS_ID {
-                break;
+                return Ok(self.pieces.decode(&written));
             }
             tokens.push(pick as i64);
             written.push(pick as i64);
+            if repeated_output(&written) {
+                return Err(
+                    "The offline model repeated its output. Try a shorter sentence.".to_string(),
+                );
+            }
         }
-        Ok(self.pieces.decode(&written))
+        Err("The offline model did not finish. Try a shorter sentence.".to_string())
     }
 }
 
@@ -1054,6 +1135,42 @@ pub fn offline_model_remove(pack: Option<String>) -> Status {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn known_acronyms_use_local_terms_only_in_the_matching_direction() {
+        let result = translate("OCR", "en", "zh-CN").unwrap();
+        assert_eq!(result.translation, "光学字符识别");
+        assert_eq!(result.provider, PROVIDER);
+        assert_eq!(technical_term("OCR", "en", "zh-CN"), Some("光学字符识别"));
+        assert_eq!(
+            technical_term("API", "en", "zh-CN"),
+            Some("应用程序编程接口")
+        );
+        assert_eq!(technical_term("ram", "en", "zh-CN"), None);
+        assert_eq!(technical_term("HELLO", "en", "zh-CN"), None);
+        assert_eq!(technical_term("OCR", "zh-CN", "en"), None);
+    }
+
+    #[test]
+    fn multiline_translation_keeps_blank_lines_and_separate_requests() {
+        let mut calls = Vec::new();
+        let result = translate_lines("first\n\nsecond", |line| {
+            calls.push(line.to_string());
+            Ok(format!("<{line}>"))
+        })
+        .unwrap();
+        assert_eq!(result, "<first>\n\n<second>");
+        assert_eq!(calls, vec!["first", "second"]);
+    }
+
+    #[test]
+    fn generation_limits_stop_repetition_and_scale_with_input() {
+        assert_eq!(output_limit(2), 24);
+        assert_eq!(output_limit(20), 96);
+        assert_eq!(output_limit(500), MAX_OUTPUT);
+        assert!(repeated_output(&[1, 2, 1, 2, 1, 2, 1, 2]));
+        assert!(!repeated_output(&[1, 2, 3, 4, 5]));
+    }
 
     #[test]
     fn every_asset_has_a_name_of_its_own() {

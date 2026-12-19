@@ -59,6 +59,7 @@ static SESSION: AtomicU64 = AtomicU64::new(0);
 pub enum Pick {
     /// Read it once and translate what is in it.
     Once,
+    Copy,
     /// The part of the screen subtitles appear in.
     SubtitleArea,
     /// Where the translation of those subtitles is to be drawn.
@@ -70,6 +71,7 @@ impl Pick {
     fn name(self) -> &'static str {
         match self {
             Pick::Once => "once",
+            Pick::Copy => "copy",
             Pick::SubtitleArea => "area",
             Pick::SubtitlePlace => "place",
         }
@@ -86,6 +88,7 @@ struct Frozen {
     /// Scale factor of the monitor the picture was taken on, so the rectangle
     /// the page reports in CSS pixels can be found in it.
     scale: f64,
+    pick: Pick,
 }
 
 /// Held between the shortcut and the rectangle, and dropped as soon as one is
@@ -210,7 +213,7 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
         Err(error) => return fail(app, &error),
     };
     if let Ok(mut guard) = FROZEN.lock() {
-        *guard = Some(Frozen { shot, scale });
+        *guard = Some(Frozen { shot, scale, pick });
     }
 
     // The overlay covers the screen the cursor is on and nothing else.
@@ -306,7 +309,30 @@ pub fn hide(app: &AppHandle) {
 /// and puts the overlay away.
 /// Reports a reading that could not be made, in the card the user was
 /// expecting. `pub` because the subtitle reading fails into the same card.
+fn copy_status(app: &AppHandle, zh: &str, en: &str) {
+    let chinese =
+        settings::resolve_ui_language(Settings::load(app).ui_lang) == settings::UiLanguage::Chinese;
+    crate::notice::status(app, if chinese { zh } else { en });
+}
+
 pub fn fail(app: &AppHandle, message: &str) {
+    report_failure(
+        app,
+        message,
+        PICK.lock().map(|pick| *pick).unwrap_or(Pick::Once),
+    );
+}
+
+fn report_failure(app: &AppHandle, message: &str, pick: Pick) {
+    if pick == Pick::Copy {
+        hide(app);
+        copy_status(
+            app,
+            "识别未完成，请检查语言包后重试。",
+            "Could not read the text. Check your language packs and try again.",
+        );
+        return;
+    }
     hide(app);
     // The card that reports the failure takes the place of the one the user was
     // expecting, so it is shown where the pointer is.
@@ -319,6 +345,11 @@ pub fn fail(app: &AppHandle, message: &str) {
 
 /// Starts a screenshot from inside the settings window, where the same flow is
 /// offered as a button next to the shortcut.
+#[tauri::command]
+pub fn ocr_copy_start(app: AppHandle) {
+    begin_pick(&app, Pick::Copy);
+}
+
 #[tauri::command]
 pub fn ocr_start(app: AppHandle) {
     begin(&app);
@@ -376,6 +407,7 @@ pub async fn ocr_region(
     // The overlay has to be gone before anything is shown in its place.
     hide(&app);
 
+    let pick = frozen.pick;
     let origin = frozen.shot.origin;
     let rect = ScreenRect {
         left: origin.0 + (x * frozen.scale).round() as i32,
@@ -389,8 +421,7 @@ pub async fn ocr_region(
         return Ok(());
     }
 
-    let pick = PICK.lock().map(|guard| *guard).unwrap_or(Pick::Once);
-    if !matches!(pick, Pick::Once) && !crate::developer::active() {
+    if !matches!(pick, Pick::Once | Pick::Copy) && !crate::developer::active() {
         return Ok(());
     }
     match pick {
@@ -404,7 +435,7 @@ pub async fn ocr_region(
             crate::subtitle::start(&app, &state, rect);
             return Ok(());
         }
-        Pick::Once => {}
+        Pick::Once | Pick::Copy => {}
     }
 
     // Cropping a screenshot is a few tens of milliseconds of plain arithmetic,
@@ -418,13 +449,13 @@ pub async fn ocr_region(
     .await
     .map_err(|error| {
         let message = format!("The screenshot could not be taken: {error}");
-        fail(&app, &message);
+        report_failure(&app, &message, pick);
         message
     })?;
     let (pixels, width, height) = match image {
         Ok(image) => image,
         Err(error) => {
-            fail(&app, &error);
+            report_failure(&app, &error, pick);
             return Err(error);
         }
     };
@@ -435,28 +466,38 @@ pub async fn ocr_region(
     // wait is for: the first screenshot of a language has to fetch the models
     // first, which is the longer of the two.
     let wanted = settings::Settings::load(&app).ocr_packs;
-    let installed = languages_ready(&app, &wanted);
-    let (cursor_x, cursor_y) = platform::desktop::cursor_pos();
-    state.set_anchor((cursor_x as f64, cursor_y as f64));
-    let _ = app.emit(
-        "glossy://popup-wait",
+    if pick == Pick::Copy && languages_ready(&app, &wanted).is_empty() {
+        copy_status(
+            &app,
+            "请先在离线资源下载 OCR 引擎和语言包。",
+            "Download the OCR engine and a language pack in Resources first.",
+        );
+        return Ok(());
+    }
+    if pick != Pick::Copy {
+        let installed = languages_ready(&app, &wanted);
+        let (cursor_x, cursor_y) = platform::desktop::cursor_pos();
+        state.set_anchor((cursor_x as f64, cursor_y as f64));
+        let _ = app.emit(
+            "glossy://popup-wait",
+            if installed.is_empty() {
+                "engine"
+            } else {
+                "reading"
+            },
+        );
+        // None of the checked languages is on the disk: the first screenshot asks
+        // about the download, as it always has, and the rest of the checked ones
+        // wait until the page has fetched them.
         if installed.is_empty() {
-            "engine"
-        } else {
-            "reading"
-        },
-    );
-    // None of the checked languages is on the disk: the first screenshot asks
-    // about the download, as it always has, and the rest of the checked ones
-    // wait until the page has fetched them.
-    if installed.is_empty() {
-        let first = wanted
-            .first()
-            .cloned()
-            .unwrap_or_else(|| models::DEFAULT_PACK.to_string());
-        if let Err(error) = ensure_reader(&app, &first).await {
-            fail(&app, &error);
-            return Err(error);
+            let first = wanted
+                .first()
+                .cloned()
+                .unwrap_or_else(|| models::DEFAULT_PACK.to_string());
+            if let Err(error) = ensure_reader(&app, &first).await {
+                report_failure(&app, &error, pick);
+                return Err(error);
+            }
         }
     }
     let installed = languages_ready(&app, &wanted);
@@ -466,7 +507,7 @@ pub async fn ocr_region(
         .collect();
     if paths.is_empty() {
         let message = "The text reader is not installed.".to_string();
-        fail(&app, &message);
+        report_failure(&app, &message, pick);
         return Err(message);
     }
     let recognized = tauri::async_runtime::spawn_blocking(move || {
@@ -475,13 +516,13 @@ pub async fn ocr_region(
     .await
     .map_err(|error| {
         let message = format!("The text could not be read: {error}");
-        fail(&app, &message);
+        report_failure(&app, &message, pick);
         message
     })?;
     let recognized = match recognized {
         Ok(recognized) => recognized,
         Err(error) => {
-            fail(&app, &error);
+            report_failure(&app, &error, pick);
             return Err(error);
         }
     };
@@ -491,11 +532,24 @@ pub async fn ocr_region(
         .map(|line| line.text.as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    let recognized = text::normalize(&recognized);
+    let recognized = text::preserve_lines(&recognized);
     if recognized.trim().is_empty() {
         let message = "No text was found in that part of the screen.".to_string();
-        fail(&app, &message);
+        report_failure(&app, &message, pick);
         return Err(message);
+    }
+
+    if pick == Pick::Copy {
+        if platform::clipboard::copy_to_clipboard(&recognized) {
+            copy_status(&app, "识别文字已复制", "Recognized text copied");
+        } else {
+            copy_status(
+                &app,
+                "无法复制，请稍后重试。",
+                "Could not copy. Please try again.",
+            );
+        }
+        return Ok(());
     }
 
     // The same entry point the selection uses, with one difference: the card
@@ -504,8 +558,7 @@ pub async fn ocr_region(
     // characters, while the reading itself cost nothing — so the card holds the
     // text and waits for its button. The reader's own clipboard gets it from the
     // card, which is what a screenshot is usually wanted for in the first place.
-    let (cursor_x, cursor_y) = platform::desktop::cursor_pos();
-    popup::reveal_recognized(&app, &state, recognized, (cursor_x as f64, cursor_y as f64));
+    popup::reveal_recognized(&app, &state, recognized);
     Ok(())
 }
 

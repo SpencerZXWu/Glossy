@@ -214,6 +214,11 @@ fn collapse_spaces(text: &str) -> String {
 ///
 /// The result keeps the sentence and paragraph breaks the author made (or the
 /// ones the layout implies) and nothing else.
+/// Cleans copied text while preserving explicit line and paragraph breaks.
+pub fn preserve_lines(raw: &str) -> String {
+    collapse_spaces(&clean(raw)).trim().to_string()
+}
+
 pub fn normalize(raw: &str) -> String {
     let cleaned = clean(raw);
     let mut blocks: Vec<String> = Vec::new();
@@ -285,6 +290,16 @@ mod tests {
             let (raw, expected) = fixture(name);
             assert_eq!(normalize(&raw), expected.trim_end(), "fixture {name}");
         }
+    }
+
+    #[test]
+    fn explicit_lines_are_preserved() {
+        assert_eq!(
+            preserve_lines("one\r\ntwo\r\n\r\nthree"),
+            "one\ntwo\n\nthree"
+        );
+        assert_eq!(preserve_lines("题目一\n题目二"), "题目一\n题目二");
+        assert_eq!(preserve_lines("hyphen-\nated"), "hyphen-\nated");
     }
 
     #[test]

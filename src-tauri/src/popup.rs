@@ -324,11 +324,10 @@ pub struct RecognizedPayload {
 /// text that was read, and the one button on it starts a provider. Dragging a
 /// rectangle is a request to read it, not to spend the day's characters on
 /// whatever happened to be inside it.
-pub fn reveal_recognized(app: &AppHandle, state: &AppState, text: String, anchor: (f64, f64)) {
+pub fn reveal_recognized(app: &AppHandle, _state: &AppState, text: String) {
     let Some(window) = popup_window(app) else {
         return;
     };
-    state.set_anchor(anchor);
     let _ = window.emit("glossy://recognized", RecognizedPayload { text });
 }
 

@@ -20,6 +20,7 @@
    */
   const HINTS = {
     once: "ocr.hint",
+    copy: "ocr.copyHint",
     area: "subtitle.pick.area",
     place: "subtitle.pick.place",
   };

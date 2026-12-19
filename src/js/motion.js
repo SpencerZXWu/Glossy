@@ -27,7 +27,7 @@
         new MutationObserver(ensureLabel).observe(select, { childList: true, subtree: true, characterData: true });
       }
     }
-    const selector = "button:not(select > button):not(:disabled):not(.nav-item):not(.sponsor-link):not(#projectLink)";
+    const selector = "button:not(select > button):not(:disabled):not(.nav-item):not(.sponsor-link):not(#projectLink):not(.brand)";
     function apply(disabled) {
       const value = Array.isArray(disabled) ? disabled.join(" ") : "";
       if (root.dataset.motionOff === value) return;

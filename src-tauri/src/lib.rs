@@ -1054,6 +1054,7 @@ pub fn run() {
             offline::offline_model_status,
             ocr::ocr_region,
             ocr::ocr_start,
+            ocr::ocr_copy_start,
             ocr::ocr_start_from_card,
             subtitle_edit_apply,
             subtitle_edit_cancel,

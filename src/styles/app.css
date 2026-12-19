@@ -3228,3 +3228,9 @@ input:focus-visible {
 #apiChatParams { resize: vertical; min-height: 78px; font: 13px/1.55 Consolas, monospace; }
 #apiChatParams[aria-invalid="true"] { border-color: var(--bad); }
 #apiParamsError { color: var(--bad); }
+
+/* Preserve authored line breaks in both source and translated text. */
+.original, .translation, .pair-source, .pair-translation, .context-source, .context-translation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

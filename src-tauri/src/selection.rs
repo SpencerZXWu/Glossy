@@ -260,6 +260,7 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
                 // Taking the screenshot blocks for a moment, and the overlay
                 // reports the region back through its own commands.
                 hotkey::Slot::Ocr => crate::ocr::begin(&app),
+                hotkey::Slot::OcrCopy => crate::ocr::begin_pick(&app, crate::ocr::Pick::Copy),
                 // The card holds the translation, so it is asked to do the
                 // writing; the same request the button in it makes.
                 hotkey::Slot::Replace => crate::popup::request_replace(&app),
@@ -422,7 +423,7 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
         return;
     };
 
-    let text = text::normalize(&text);
+    let text = text::preserve_lines(&text);
     if !selection_worth_translating(&settings, &text) {
         return;
     }
@@ -505,7 +506,7 @@ fn on_hotkey(app: &AppHandle, state: &AppState) {
 /// say out loud, or not, depending on how the user asked.
 pub(crate) fn translate_text(app: &AppHandle, state: &AppState, text: &str) -> bool {
     let settings = state.settings();
-    let text = text::normalize(text);
+    let text = text::preserve_lines(text);
     if !long_enough(&settings, &text) {
         return false;
     }

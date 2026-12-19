@@ -741,6 +741,8 @@ pub struct Settings {
     pub hotkey_settings: String,
     /// Accelerator such as `Ctrl+Alt+Q` that starts a screenshot translation.
     pub hotkey_ocr: String,
+    /// Copy recognized text without opening a translation card.
+    pub hotkey_ocr_copy: String,
     /// Local translation shortcut for the main editor and popup original.
     pub confirm_key: String,
     /// Which languages the on-machine recogniser may read with.
@@ -822,6 +824,7 @@ impl Default for Settings {
             hotkey: "Ctrl+Alt+C".to_string(),
             hotkey_settings: "Ctrl+Alt+G".to_string(),
             hotkey_ocr: "Ctrl+Alt+Q".to_string(),
+            hotkey_ocr_copy: "Ctrl+Alt+W".to_string(),
             confirm_key: DEFAULT_CONFIRM_KEY.to_string(),
             ocr_packs: vec![crate::ocr::models::DEFAULT_PACK.to_string()],
             developer_mode: false,
@@ -1286,6 +1289,7 @@ impl Settings {
         self.hotkey = self.hotkey.trim().to_string();
         self.hotkey_settings = self.hotkey_settings.trim().to_string();
         self.hotkey_ocr = self.hotkey_ocr.trim().to_string();
+        self.hotkey_ocr_copy = self.hotkey_ocr_copy.trim().to_string();
         self.confirm_key = confirm_key(&self.confirm_key);
         // The languages the recogniser reads with: names this build does not
         // offer are dropped, a repeat is kept once, the order is the one the
@@ -2253,5 +2257,13 @@ mod tests {
             "{\"targetLang\":"
         );
         std::fs::remove_dir_all(&dir).expect("the directory is removable");
+    }
+    #[test]
+    fn older_settings_receive_copy_shortcut() {
+        let settings: Settings = serde_json::from_str(r#"{ "hotkeyOcr": "Ctrl+Alt+Q" }"#).unwrap();
+        assert_eq!(settings.hotkey_ocr_copy, "Ctrl+Alt+W");
+        let mut settings: Settings = serde_json::from_str(r#"{ "hotkeyOcrCopy": "" }"#).unwrap();
+        settings = settings.sanitized();
+        assert!(settings.hotkey_ocr_copy.is_empty());
     }
 }

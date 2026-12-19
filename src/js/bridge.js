@@ -83,6 +83,7 @@
     hotkey: "Ctrl+Alt+C",
     hotkeySettings: "Ctrl+Alt+G",
     hotkeyOcr: "Ctrl+Alt+Q",
+    hotkeyOcrCopy: "Ctrl+Alt+W",
     confirmKey: "Enter",
     ocrPacks: ["ch", "ja"],
     developerMode: false,
@@ -483,6 +484,7 @@
           hotkeys: [
             { slot: "translate", spec: String(settings.hotkey || ""), error: null },
             { slot: "settings", spec: String(settings.hotkeySettings || ""), error: null },
+            { slot: "ocrCopy", spec: String(settings.hotkeyOcrCopy || ""), error: null },
             { slot: "ocr", spec: String(settings.hotkeyOcr || ""), error: null },
           ],
         };
@@ -505,6 +507,7 @@
         if (!navigator.clipboard || !navigator.clipboard.readText) return "";
         return await navigator.clipboard.readText().catch(() => "");
       case "ocr_start":
+      case "ocr_copy_start":
       case "ocr_region":
       case "ocr_cancel":
       case "document_cancel":

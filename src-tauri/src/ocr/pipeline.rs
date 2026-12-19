@@ -253,7 +253,88 @@ pub fn recognize(
     for (_, reader) in loaded.readers.iter_mut() {
         keep_the_better_readings(&mut best, reader.read(&boxes, &image)?);
     }
-    Ok(best.into_iter().flatten().collect())
+    Ok(assemble_rows(&boxes, best))
+}
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+impl Bounds {
+    fn of(points: &[Pt; 4]) -> Self {
+        Self {
+            left: points.iter().map(|p| p.x).fold(f32::INFINITY, f32::min),
+            top: points.iter().map(|p| p.y).fold(f32::INFINITY, f32::min),
+            right: points.iter().map(|p| p.x).fold(f32::NEG_INFINITY, f32::max),
+            bottom: points.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max),
+        }
+    }
+    fn same_row(self, other: Self) -> bool {
+        let height = (self.bottom - self.top)
+            .min(other.bottom - other.top)
+            .max(1.0);
+        let overlap = self.bottom.min(other.bottom) - self.top.max(other.top);
+        let centers = ((self.top + self.bottom) - (other.top + other.bottom)).abs() * 0.5;
+        overlap >= height * 0.6 && centers <= height * 0.35
+    }
+}
+
+/// A detector may return several boxes for one visual line. Keep geometry until
+/// those fragments have been grouped, instead of treating each box as a newline.
+fn assemble_rows(boxes: &[[Pt; 4]], readings: Vec<Option<Line>>) -> Vec<Line> {
+    let mut fragments: Vec<_> = boxes
+        .iter()
+        .zip(readings)
+        .filter_map(|(points, line)| line.map(|line| (Bounds::of(points), line)))
+        .collect();
+    fragments.sort_by(|a, b| {
+        a.0.top
+            .total_cmp(&b.0.top)
+            .then(a.0.left.total_cmp(&b.0.left))
+    });
+    let mut rows: Vec<(Bounds, Vec<(Bounds, Line)>)> = Vec::new();
+    for (bounds, line) in fragments {
+        if let Some((_, row)) = rows.iter_mut().find(|(anchor, _)| anchor.same_row(bounds)) {
+            row.push((bounds, line));
+        } else {
+            rows.push((bounds, vec![(bounds, line)]));
+        }
+    }
+    let mut result: Vec<Line> = Vec::new();
+    for (_, mut row) in rows {
+        row.sort_by(|a, b| a.0.left.total_cmp(&b.0.left));
+        let mut previous: Option<Bounds> = None;
+        for (bounds, line) in row {
+            let join = previous.is_some_and(|prev| {
+                bounds.left - prev.right
+                    <= 3.0
+                        * (bounds.bottom - bounds.top)
+                            .min(prev.bottom - prev.top)
+                            .max(1.0)
+            });
+            if join {
+                let kept = result.last_mut().expect("a preceding fragment exists");
+                let cjk = |c: char| matches!(c, '\u{3000}'..='\u{9fff}' | '\u{ff00}'..='\u{ffef}');
+                if !(kept.text.ends_with(char::is_whitespace)
+                    || line.text.starts_with(char::is_whitespace)
+                    || kept.text.chars().last().is_some_and(cjk)
+                        && line.text.chars().next().is_some_and(cjk))
+                {
+                    kept.text.push(' ');
+                }
+                kept.text.push_str(&line.text);
+                kept.score = kept.score.min(line.score);
+            } else {
+                result.push(line);
+            }
+            previous = Some(bounds);
+        }
+    }
+    result
 }
 
 /// Weighs one language's reading of every line against the best one so far.
@@ -571,6 +652,83 @@ fn decode(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fragments_join_only_on_the_same_visual_row() {
+        use super::*;
+        let rect = |x: f32, y: f32, width: f32| {
+            [
+                Pt { x, y },
+                Pt { x: x + width, y },
+                Pt {
+                    x: x + width,
+                    y: y + 20.0,
+                },
+                Pt { x, y: y + 20.0 },
+            ]
+        };
+        let boxes = [
+            rect(90.0, 12.0, 50.0),
+            rect(0.0, 10.0, 80.0),
+            rect(0.0, 38.0, 80.0),
+            rect(400.0, 10.0, 80.0),
+        ];
+        let readings = ["world", "hello", "next line", "column"]
+            .map(|text| {
+                Some(Line {
+                    text: text.into(),
+                    score: 0.9,
+                })
+            })
+            .to_vec();
+        let rows = assemble_rows(&boxes, readings);
+        assert_eq!(
+            rows.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(),
+            vec!["hello world", "column", "next line"]
+        );
+    }
+
+    #[test]
+    fn missing_boxes_do_not_shift_geometry_or_merge_chinese_rows() {
+        use super::*;
+        let rect = |x: f32, y: f32| {
+            [
+                Pt { x, y },
+                Pt { x: x + 40.0, y },
+                Pt {
+                    x: x + 40.0,
+                    y: y + 20.0,
+                },
+                Pt { x, y: y + 20.0 },
+            ]
+        };
+        let boxes = [
+            rect(0.0, 0.0),
+            rect(45.0, 0.0),
+            rect(90.0, 1.0),
+            rect(0.0, 30.0),
+        ];
+        let readings = vec![
+            Some(Line {
+                text: "第一".into(),
+                score: 0.9,
+            }),
+            None,
+            Some(Line {
+                text: "行".into(),
+                score: 0.9,
+            }),
+            Some(Line {
+                text: "第二行".into(),
+                score: 0.9,
+            }),
+        ];
+        let rows = assemble_rows(&boxes, readings);
+        assert_eq!(
+            rows.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(),
+            vec!["第一行", "第二行"]
+        );
+    }
+
     use super::*;
 
     /// Times the two halves of the pipeline over a sample picture.

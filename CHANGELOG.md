@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.2.0] 钇 Yttrium - 2026-12-19
+
+- OCR 结果保持窗口位置，翻译前支持切换引擎并保留编辑内容。移除弹窗 Glossy 标志的悬浮光框。
+
+- 常见独立技术缩写使用本机术语映射，修正 OCR 等缩写被离线模型重复扩写或误译的问题。
+
+- 按识别框的位置合并同一视觉行的 OCR 片段，避免一个句子被拆成多行，保留真实行间边界。
+
+- OCR、划词与原文选区翻译保留显式换行和空行。原文及译文按多行显示，离线翻译逐行处理。
+
+- 离线生成增加重复检测和输入相关长度限制，超长输入提示分段，减少解码中的数据复制。
+- 修复翻译等待期间主动切换服务关闭弹窗的问题。
+
+- 新增静默 OCR，默认 Ctrl+Alt+W，框选后直接复制识别文字并通知。
+- 快捷键支持录制、清空与冲突提示，截图页面新增静默识别按钮。
+- 静默识别只使用已下载的本地 OCR 引擎，不触发翻译请求或翻译弹窗。
+
 ## [3.1.1] 钇 Yttrium - 2026-12-19
 
 - 修复离线翻译仍查询在线词典、模型失败时可能转用在线服务的问题。

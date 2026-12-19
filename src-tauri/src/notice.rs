@@ -123,6 +123,11 @@ pub fn show(app: &AppHandle) {
 ///
 /// A line that has already been shown this run is dropped: it comes back with
 /// every translation, and repeating it would turn news into a nag.
+pub fn status(app: &AppHandle, message: &str) {
+    set_line(app, Some(message));
+    reveal(app);
+}
+
 pub fn announce(app: &AppHandle, message: &str) {
     let Some(line) = ANNOUNCED
         .lock()

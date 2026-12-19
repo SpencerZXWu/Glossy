@@ -31,7 +31,7 @@ pub const WM_RELOAD: u32 = WM_APP + 7;
 
 /// How many slots a setting drives, so the tables below can be plain arrays.
 /// The card's own accelerator is not one of them; see [`Slot::Replace`].
-const SLOTS: usize = 3;
+const SLOTS: usize = 4;
 
 /// The combination the card answers to while it is on screen.
 ///
@@ -44,9 +44,9 @@ static LOOP_THREAD: AtomicU32 = AtomicU32::new(0);
 static RELOAD_SENT: AtomicU64 = AtomicU64::new(0);
 static RELOAD_DONE: AtomicU64 = AtomicU64::new(0);
 /// Registered spelling per slot, indexed by [`Slot::index`].
-static ACTIVE: Mutex<[Option<String>; SLOTS]> = Mutex::new([None, None, None]);
+static ACTIVE: Mutex<[Option<String>; SLOTS]> = Mutex::new([None, None, None, None]);
 /// Why a slot is not registered, when it is not.
-static PROBLEM: Mutex<[Option<String>; SLOTS]> = Mutex::new([None, None, None]);
+static PROBLEM: Mutex<[Option<String>; SLOTS]> = Mutex::new([None, None, None, None]);
 
 /// One action that can be reached from anywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,11 +62,12 @@ pub enum Slot {
     /// Deliberately left out of [`Slot::ALL`]: it has no setting, no row on the
     /// shortcuts page, and it is armed only for as long as a card is on screen.
     Replace,
+    OcrCopy,
 }
 
 impl Slot {
     /// Every slot a setting drives, in the order the shortcuts page lists them.
-    pub const ALL: [Slot; SLOTS] = [Slot::Translate, Slot::Settings, Slot::Ocr];
+    pub const ALL: [Slot; SLOTS] = [Slot::Translate, Slot::Settings, Slot::Ocr, Slot::OcrCopy];
 
     /// The identifier Windows knows this accelerator by.
     pub fn id(self) -> i32 {
@@ -79,6 +80,7 @@ impl Slot {
             Slot::Translate => "hotkey",
             Slot::Settings => "hotkeySettings",
             Slot::Ocr => "hotkeyOcr",
+            Slot::OcrCopy => "hotkeyOcrCopy",
             Slot::Replace => "hotkeyReplace",
         }
     }
@@ -89,6 +91,7 @@ impl Slot {
             Slot::Translate => "translate",
             Slot::Settings => "settings",
             Slot::Ocr => "ocr",
+            Slot::OcrCopy => "ocrCopy",
             Slot::Replace => "replace",
         }
     }
@@ -99,6 +102,7 @@ impl Slot {
             Slot::Translate => settings.hotkey.clone(),
             Slot::Settings => settings.hotkey_settings.clone(),
             Slot::Ocr => settings.hotkey_ocr.clone(),
+            Slot::OcrCopy => settings.hotkey_ocr_copy.clone(),
             // The card's combination is fixed and follows the card, so there is
             // nothing to read out of the settings.
             Slot::Replace => REPLACE_SPEC.to_string(),
@@ -111,7 +115,10 @@ impl Slot {
             Slot::ALL.contains(&self),
             "a slot without a setting has no row here"
         );
-        self as usize
+        match self {
+            Slot::OcrCopy => 3,
+            _ => self as usize,
+        }
     }
 
     fn from_id(id: i32) -> Option<Slot> {
@@ -487,6 +494,10 @@ mod tests {
         assert_eq!(Slot::Translate.spec(&settings), "Ctrl+Alt+C");
         assert_eq!(Slot::Settings.spec(&settings), "Ctrl+Alt+G");
         assert_eq!(Slot::Ocr.spec(&settings), "Ctrl+Alt+Q");
+        assert_eq!(Slot::OcrCopy.spec(&settings), "Ctrl+Alt+W");
+        assert_eq!(Slot::OcrCopy.index(), 3);
+        assert_eq!(Slot::OcrCopy.key(), "hotkeyOcrCopy");
+        assert_eq!(Slot::from_id(Slot::OcrCopy.id()), Some(Slot::OcrCopy));
     }
 
     #[test]

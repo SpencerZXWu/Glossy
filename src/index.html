@@ -148,6 +148,7 @@
             <h2 data-i18n="panel.ocr">Screenshot translation</h2>
             <p class="hint" data-i18n="ocr.panelHint">Drag to select text, then copy or translate it. Press Esc or right-click to cancel.</p>
             <div class="demo-actions">
+              <button type="button" id="ocrCopyRun" class="ghost" data-i18n="ocr.copyRun">Copy screen text</button>
               <button type="button" id="ocrRun" class="ghost" data-i18n="ocr.run">Take a screenshot</button>
               <kbd id="ocrShortcut" hidden></kbd>
             </div>
@@ -383,6 +384,24 @@
               </div>
             </div>
             <p class="hint" id="hotkeyOcrHint" data-i18n="hotkey.values.ocr">Select an area of the screen to read its text.</p></div>
+            <div class="binding"><div class="field">
+              <label for="hotkeyOcrCopy" data-i18n="field.hotkey.ocrCopy">Copy screen text</label>
+              <div class="recorder">
+                <input
+                  type="text"
+                  id="hotkeyOcrCopy"
+                  readonly
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="Ctrl+Alt+W"
+                  data-i18n-placeholder="hotkey.empty"
+                  aria-describedby="hotkeyOcrCopyHint"
+                />
+                <button type="button" class="ghost" id="hotkeyOcrCopyRecord" data-i18n="hotkey.record">Record</button>
+                <button type="button" class="ghost" id="hotkeyOcrCopyClear" data-i18n="hotkey.clear">Clear</button>
+              </div>
+            </div>
+            <p class="hint" id="hotkeyOcrCopyHint" data-i18n="hotkey.values.ocrCopy">Select an area of the screen to read its text.</p></div>
             <p class="hint" data-i18n="hotkey.howto">Click Record and press a shortcut. Press Esc to cancel.</p>
           </section>
           <section class="panel">
