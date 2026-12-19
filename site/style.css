@@ -212,3 +212,7 @@ h3{margin:0;font-size:18px}
   .receipt>svg{display:none}
   nav{font-size:13px}
 }
+
+.home-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.page-content{min-height:70vh}.page-content .band{background:white}.page-content #faq{padding-top:56px}
+@media(max-width:800px){.home-links{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.home-links{grid-template-columns:1fr}}

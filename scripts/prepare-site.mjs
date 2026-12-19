@@ -11,21 +11,20 @@ if (!/^v\d+\.\d+\.\d+$/.test(tag) || release.draft || release.prerelease) {
 const file = new URL("../site/index.html", import.meta.url);
 const version = tag.slice(1);
 const title = versionTitle(version);
-const html = readFileSync(file, "utf8")
-  .replace(/releases\/download\/v\d+\.\d+\.\d+/g, "releases/download/" + tag)
-  .replace(/Glossy_\d+\.\d+\.\d+_/g, "Glossy_" + version + "_")
-  .replace(/<span>v\d+\.\d+\.\d+<\/span> [^<]*<svg>/, "<span>" + tag + "</span> " + title.slice(version.length).trim() + " <svg>");
-const files = new Set([...html.matchAll(/releases\/download\/[^/]+\/([^"]+)"/g)].map(m => m[1]));
+const pages = new Map();
+for (const name of ["index.html","guide.html","support.html","features.html","changelog.html","about.html","download.html","faq.html"]) {
+  const html = readFileSync(new URL(name, file), "utf8")
+    .replace(/releases\/download\/v\d+\.\d+\.\d+/g, "releases/download/" + tag)
+    .replace(/Glossy_\d+\.\d+\.\d+_/g, "Glossy_" + version + "_")
+    .replace(/<span>v\d+\.\d+\.\d+<\/span> [^<]*<svg>/, "<span>" + tag + "</span> " + title.slice(version.length).trim() + " <svg>");
+  pages.set(name, html);
+}
+const files = new Set([...pages.values()].flatMap(html => [...html.matchAll(/releases\/download\/[^/]+\/([^"]+)"/g)].map(m => m[1])));
 if (files.size !== 4) throw Error("Expected three packages and checksums");
 for (const name of files) {
   if (!release.assets.some(a => a.name === name && a.state === "uploaded" && a.size > 0)) {
     throw Error("Release file unavailable: " + name);
   }
-}
-// Keep the guide's deep links working under the project Pages subdirectory.
-const pages = new Map([["index.html", html]]);
-for (const name of ["guide.html", "support.html"]) {
-  pages.set(name, readFileSync(new URL(name, file), "utf8"));
 }
 for (const [name, page] of pages) {
   for (const [, href] of page.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) {
@@ -38,5 +37,5 @@ for (const [name, page] of pages) {
     }
   }
 }
-writeFileSync(file, html);
+for (const [name, page] of pages) writeFileSync(new URL(name, file), page);
 console.log(title, [...files]);

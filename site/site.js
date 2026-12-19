@@ -47,11 +47,10 @@ window.addEventListener("message", event => {
       word.textContent = word.textContent === "serendipity" ? data.text : "serendipity";
       break;
     case "preview-ocr":
-      document.querySelector("#screenshot").open = true;
-      location.hash = "screenshot";
+      location.href = "./guide.html#ocr";
       break;
     case "preview-guide":
-      location.hash = "start";
+      location.href = "./guide.html#install";
       break;
   }
 });
