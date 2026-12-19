@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.1.1] 钇 Yttrium - 2026-12-19
+
+- 修复离线翻译仍查询在线词典、模型失败时可能转用在线服务的问题。
+- 离线模式只翻译原文，跳过上下文补译和汇率查询。切换到在线服务后不再自动重发离线原文。
+
 ## [3.1.0] 钇 Yttrium - 2026-12-18
 
 - 新增 DeepSeek 和彩云小译两项云端翻译服务，统一彩云小译的显示名称。

@@ -387,6 +387,7 @@
 
   /** Text the translation card shows; reused when only the languages change. */
   let demoValue = "";
+  let demoOffline = false;
   let demoResult = null;
   /** Pair of the card. `source: AUTO` asks the provider to detect the
       language and `target: null` follows the configured target. */
@@ -878,7 +879,8 @@
 
   function syncService() {
     const service = els.service.value;
-    $("fallbackPanel").hidden = Glossy.manualCloud(service);
+    $("fallbackPanel").hidden = service === "offline" || Glossy.manualCloud(service);
+    $("offlineHint").hidden = service !== "offline";
     $("caiyunHint").hidden = service !== "cloud-caiyun";
     // The service chosen above is always asked first, so it cannot also sit in
     // the list below: a copy of it there would show the same engine twice and
@@ -2486,6 +2488,7 @@
     if (!text) return;
 
     demoValue = text;
+    demoOffline = els.service.value === "offline";
     demoResult = null;
     syncDemoStar();
     els.demoOpen.disabled = true;
@@ -2497,11 +2500,13 @@
     try {
       const result = await Glossy.invoke("translate_text", {
         text,
+        offlineOnly: demoOffline,
         sourceLang: demoPair.source === AUTO ? null : demoPair.source,
         targetLang: demoPair.target,
       });
       if (mine !== demoTicket) return;
       demoResult = result;
+      demoOffline = result.provider === "offline";
       demoDetected = result.sourceLang || "";
       els.demoOpen.disabled = false;
       if (result.sourceText) els.demoHeadword.textContent = String(result.sourceText);
@@ -2516,7 +2521,7 @@
   /** Grows the demo card into the full word entry once the lookups have
       answered, the same way the floating popup does. */
   async function refineDemo(result, mine) {
-    if (result.kind !== "word" || (result.phonetic && (result.meanings || []).length && result.example)) {
+    if (result.provider === "offline" || result.kind !== "word" || (result.phonetic && (result.meanings || []).length && result.example)) {
       drawDemo();
       return;
     }
@@ -2575,6 +2580,7 @@
     if (!entry) return;
     demoTicket++;
     demoResult = entry.result;
+    demoOffline = demoResult.provider === "offline";
     demoValue = demoResult.sourceText;
     demoDetected = demoResult.sourceLang || "";
     demoPair = { source: AUTO, target: demoResult.targetLang || null };
@@ -2749,6 +2755,14 @@
 
   /** Draws the card again, so a units or a language change lands on the spot. */
   function refreshDemo() {
+    // Keep the input, but never resubmit a previous offline selection when
+    // switching providers. Only a new user action may submit it online.
+    if (demoOffline && els.service.value !== "offline") {
+      const input = els.demoText.value;
+      clearDemo();
+      els.demoText.value = input;
+      return;
+    }
     if (demoValue) runDemo(demoValue);
   }
 
@@ -2773,6 +2787,7 @@
     // A translation still in flight must not draw into the emptied card.
     demoTicket += 1;
     demoValue = "";
+    demoOffline = false;
     demoResult = null;
     demoDetected = "";
     resetDemoLanguages();

@@ -118,6 +118,7 @@
   let detected = "";
   /** Engine that translates right now; the language bar offers its languages. */
   let service = "";
+  let offlineText = false;
 
   function cardWidth() {
     const width = Number(preferences.popupWidth);
@@ -440,6 +441,7 @@
     if (value.length < minimumLength()) return;
 
     waiting = value;
+    offlineText = service === "offline";
     ticket += 1;
     clearTimeout(closeTimer);
     // A badge belongs to a new selection and has to answer to a click anywhere
@@ -468,6 +470,7 @@
     if (!value || (replaceSelection && value.length < minimumLength())) return;
 
     text = value;
+    offlineText = service === "offline";
     current = null;
     // A new translation becomes the newest entry, so which old one the card was
     // on has nothing to do with this one.
@@ -498,12 +501,14 @@
     try {
       const result = await Glossy.invoke("translate_text", {
         text: value,
+        offlineOnly: offlineText,
         sourceLang: pair.source === AUTO ? null : pair.source,
         targetLang: pair.target,
       });
       if (mine !== ticket) return;
 
       current = result;
+      offlineText = result.provider === "offline";
       detected = result.sourceLang || "";
       document.body.dataset.state = result.kind === "sentence" ? "sentence" : "word";
       draw(result);
@@ -547,7 +552,7 @@
    * emptying the card and filling it again made the whole entry slide up and
    * down twice for a single selection. */
   async function refine(result, mine) {
-    if (!result || result.kind !== "word" || !needsDetails(result)) return;
+    if (!result || result.provider === "offline" || service === "offline" || result.kind !== "word" || !needsDetails(result)) return;
 
     Glossy.render.result(content, result, {
       showOriginal: preferences.showOriginal,
@@ -916,6 +921,7 @@
   /** Switches the engine and translates the same text through it. */
   async function chooseService(id) {
     closeServiceMenu();
+    const leavingOffline = offlineText && id !== "offline";
     try {
       await Glossy.invoke("set_service", { id });
     } catch (error) {
@@ -925,6 +931,11 @@
       return;
     }
     service = id;
+    if (leavingOffline) {
+      text = "";
+      dismiss();
+      return;
+    }
     // A language the engine just left cannot stand in the bar any more, so the
     // next run goes back to the configured pair instead of asking for it.
     if (unserved(pair.source)) pair.source = AUTO;
@@ -952,6 +963,7 @@
       again: the stored card keeps its phonetic symbols, meanings and example. */
   async function showStored(result, entryId) {
     if (!result || !result.translation) return;
+    offlineText = result.provider === "offline";
     const mine = ++ticket;
     clearTimeout(closeTimer);
     serviceMenu = null;
@@ -989,6 +1001,7 @@
   }
 
   function dismiss() {
+    offlineText = false;
     ticket += 1;
     clearTimeout(closeTimer);
     // The card is about to be hidden with whatever is on it.
@@ -1199,12 +1212,18 @@
     // Whether the card draws the arrows that walk the history is a setting, and
     // the card on screen was drawn with the old one.
     const hadArrows = historyStepHandler() !== null;
+    const previous = service;
     preferences = { ...preferences, ...(event.payload || {}) };
     applyAppearance();
     applyLanguage();
     // The engine may have been switched in the settings window, and another
     // engine offers other languages; the labels of the bar are translated too.
     await loadService();
+    if (offlineText && previous === "offline" && service !== "offline") {
+      text = "";
+      dismiss();
+      return;
+    }
     if (!langbar.hidden) showLanguages(current);
     const state = document.body.dataset.state;
     if (!state || state === "idle") return;

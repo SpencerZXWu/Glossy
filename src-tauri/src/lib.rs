@@ -286,8 +286,14 @@ async fn translate_text(
     text: String,
     source_lang: Option<String>,
     target_lang: Option<String>,
+    offline_only: Option<bool>,
 ) -> Result<TranslationResult, String> {
-    let settings = state.settings();
+    let mut settings = state.settings();
+    // A settings change in a different window must not turn a local request
+    // into an online one while it is queued.
+    if offline_only == Some(true) {
+        settings.set_service(Service::Offline);
+    }
     let languages = translate::Languages {
         source: source_lang,
         target: target_lang,
@@ -306,7 +312,7 @@ async fn translate_text(
 /// Best effort: the card is complete without them, so a failure (or a machine
 /// that is offline) simply leaves the list empty.
 async fn attach_conversions(app: &AppHandle, settings: &Settings, result: &mut TranslationResult) {
-    if !settings.units_enabled {
+    if settings.service() == Service::Offline || !settings.units_enabled {
         return;
     }
     let Ok(client) = translate::client() else {
@@ -361,6 +367,9 @@ async fn word_details(
     context: Option<String>,
 ) -> Result<translate::WordDetails, String> {
     let settings = state.settings();
+    if settings.service() == Service::Offline {
+        return Ok(translate::WordDetails::default());
+    }
     let languages = translate::Languages {
         source: source_lang,
         target: target_lang,

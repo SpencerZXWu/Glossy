@@ -394,7 +394,6 @@ pub async fn translate_pair(
     }
 
     let kind = classify::classify(text);
-    let client = client()?;
     let source = if source.trim().is_empty() {
         "auto".to_string()
     } else {
@@ -402,6 +401,10 @@ pub async fn translate_pair(
     };
     let target = normalize_lang_code(target);
 
+    if settings.service() == Service::Offline {
+        return local_only(text, &source, &target).await;
+    }
+    let client = client()?;
     let mut result = call_provider(&client, settings, text, &source, &target, kind).await?;
     result.source_lang = normalize_lang_code(&result.source_lang);
     result.kind = kind.as_str().to_string();
@@ -430,10 +433,13 @@ pub async fn translate(
     }
 
     let kind = classify::classify(text);
-    let client = client()?;
     let source = languages.source_code();
     let (mut target, forced) = resolve_target(text, &settings.target_lang, languages, settings);
 
+    if settings.service() == Service::Offline {
+        return local_only(text, source, &target).await;
+    }
+    let client = client()?;
     let mut result = call_provider(&client, settings, text, source, &target, kind).await?;
     result.source_lang = normalize_lang_code(&result.source_lang);
 
@@ -486,7 +492,10 @@ pub async fn word_details(
     languages: &Languages,
 ) -> Result<WordDetails, String> {
     let text = text.trim();
-    if text.is_empty() || classify::classify(text) != Kind::Word {
+    if settings.service() == Service::Offline
+        || text.is_empty()
+        || classify::classify(text) != Kind::Word
+    {
         return Ok(WordDetails::default());
     }
 
@@ -583,7 +592,7 @@ pub async fn sentence_context(
     languages: &Languages,
     sentence: Option<String>,
 ) -> Option<SentenceContext> {
-    if !settings.word_sentence {
+    if settings.service() == Service::Offline || !settings.word_sentence {
         return None;
     }
     let text = sentence.filter(|text| !text.trim().is_empty())?;
@@ -699,6 +708,16 @@ async fn call_provider(
         .unwrap_or_else(|| "No translation service is available.".to_string()))
 }
 
+// Return the model's result or error directly, before creating an HTTP client.
+async fn local_only(text: &str, source: &str, target: &str) -> Result<TranslationResult, String> {
+    let text = text.to_string();
+    let source = source.to_string();
+    let target = target.to_string();
+    tauri::async_runtime::spawn_blocking(move || crate::offline::translate(&text, &source, &target))
+        .await
+        .map_err(|error| format!("The offline engine could not run: {error}"))?
+}
+
 /// Sends the text to one service, whoever it is.
 async fn call_service(
     client: &reqwest::Client,
@@ -767,17 +786,9 @@ async fn call_service(
         // The one service that is not a service: the text is translated on this
         // machine, which is a second of arithmetic rather than a request, so it
         // is put on a thread that is allowed to take it.
-        Service::Offline => {
-            let text = text.to_string();
-            let source = source.to_string();
-            let target = target.to_string();
-            tauri::async_runtime::spawn_blocking(move || {
-                crate::offline::translate(&text, &source, &target)
-            })
+        Service::Offline => local_only(text, source, target)
             .await
-            .map_err(|error| Failure::plain(format!("The offline engine could not run: {error}")))?
-            .map_err(Failure::plain)
-        }
+            .map_err(Failure::plain),
     }
 }
 
@@ -966,6 +977,53 @@ fn resembles(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsupported_offline_pair_returns_the_local_error_with_fallback_enabled() {
+        let settings = Settings {
+            service: Service::Offline,
+            fallback_enabled: true,
+            fallback_order: vec![Service::CloudBaidu, Service::Google],
+            ..Settings::default()
+        };
+        let languages = Languages {
+            source: Some("fr".to_string()),
+            target: Some("en".to_string()),
+        };
+        tauri::async_runtime::block_on(async {
+            let error = translate("bonjour", &settings, &languages)
+                .await
+                .unwrap_err();
+            assert!(error.contains("Chinese and English only"));
+            assert_eq!(
+                translate_pair("bonjour", "fr", "en", &settings)
+                    .await
+                    .unwrap_err(),
+                error
+            );
+        });
+    }
+
+    #[test]
+    fn offline_words_skip_dictionary_and_context() {
+        let mut settings = Settings {
+            word_sentence: true,
+            ..Settings::default()
+        };
+        settings.set_service(Service::Offline);
+        let languages = Languages::default();
+        tauri::async_runtime::block_on(async {
+            let details = word_details("private", &settings, &languages)
+                .await
+                .unwrap();
+            assert!(details.is_empty());
+            assert!(
+                sentence_context(&settings, &languages, Some("A private note.".into()))
+                    .await
+                    .is_none()
+            );
+        });
+    }
 
     #[test]
     fn keeps_the_target_for_foreign_selections() {

@@ -244,6 +244,9 @@
       targetLang: forced.targetLang || settings.targetLang,
       provider: SERVICE_ENGINES[storedService()] || "google",
     };
+    if (base.provider === "offline") {
+      return { ...base, kind: isWord ? "word" : "sentence", translation: isWord ? "跑步" : "敏捷的棕色狐狸跳过了那只懒狗。" };
+    }
     if (isWord) {
       return {
         ...base,
@@ -373,7 +376,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "3.1.0";
+        return "3.1.1";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;

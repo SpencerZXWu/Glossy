@@ -365,6 +365,7 @@
     "service.api-baidu": "Baidu Translate — your own key",
     "service.api-openai": "OpenAI compatible — your own key",
     "service.offline": "Offline — on this machine",
+    "service.offlineHint": "Your text stays on this device. Offline translation skips dictionary lookups and never switches to an online service on failure.",
 
     "panel.reading": "Reading",
     "option.wordSentence": "Show the sentence a word was selected from",
@@ -969,6 +970,7 @@
     "service.api-baidu": "百度翻译 — 自填密钥",
     "service.api-openai": "自填 API（OpenAI 兼容）",
     "service.offline": "离线 — 本机翻译",
+    "service.offlineHint": "原文仅在本机翻译，不查询在线词典。翻译失败时也不会切换到在线服务。",
 
     "panel.reading": "阅读",
     "option.wordSentence": "显示所查单词所在的句子",

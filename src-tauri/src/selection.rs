@@ -457,7 +457,10 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
 /// program the text came from still has the focus at this point: a moment later
 /// the popup is on screen and the focused element may be its own webview.
 fn enclosing_sentence(settings: &Settings, text: &str) -> Option<String> {
-    if !settings.word_sentence || classify::classify(text) != classify::Kind::Word {
+    if settings.service() == settings::Service::Offline
+        || !settings.word_sentence
+        || classify::classify(text) != classify::Kind::Word
+    {
         return None;
     }
     context::sentence(text)

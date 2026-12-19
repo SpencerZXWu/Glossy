@@ -962,7 +962,7 @@ impl Settings {
     pub fn service_order(&self) -> Vec<Service> {
         let active = self.service();
         let mut order = vec![active];
-        if self.fallback_enabled && !active.manual_cloud() {
+        if self.fallback_enabled && active != Service::Offline && !active.manual_cloud() {
             for service in &self.fallback_order {
                 if !order.contains(service) {
                     order.push(*service);
@@ -1792,6 +1792,18 @@ mod tests {
             settings.service_order(),
             vec![Service::CloudBaidu, Service::Google, Service::CloudYoudao,]
         );
+    }
+
+    #[test]
+    fn offline_never_retries_a_network_provider() {
+        let mut settings = Settings {
+            fallback_enabled: true,
+            fallback_order: vec![Service::Google, Service::CloudBaidu, Service::ApiOpenAi],
+            ..Settings::default()
+        };
+        settings.set_service(Service::Offline);
+        assert_eq!(settings.service_order(), vec![Service::Offline]);
+        assert_eq!(settings.sanitized().service_order(), vec![Service::Offline]);
     }
 
     #[test]

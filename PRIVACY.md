@@ -4,9 +4,7 @@
 
 ## English
 
-Glossy has no account, no analytics and no telemetry, and it does not report what you
-select. Text leaves the machine only when you ask for a translation, and then only the
-text you asked about.
+Glossy requires no account and collects no analytics or telemetry. Your translation mode determines where text is processed.
 
 **Where the text goes** — the target you picked in the settings:
 
@@ -26,35 +24,11 @@ text you asked about.
   typed for the OpenAI compatible entry. The project's relay is not in the path, receives
   nothing, and cannot count anything. That service sees the text under its own privacy
   policy, as the account holder's request.
-- **Nothing at all** — `offline` translates on this machine, with the models downloaded from
-  the Resources page. No request is made and there is no allowance to count.
+- **Offline translation (3.1.1 and later)** uses a model downloaded in Resources. The source and its surrounding sentence are not sent to translation or dictionary servers. Glossy skips online dictionary and exchange-rate lookups. A missing pack or model error stops translation without an online retry. Switching providers does not resubmit the previous offline text. Earlier versions could perform online lookups and retries. Update before translating sensitive text.
 
-**Screenshots (OCR translation)** are taken on your machine, and the text in them is
-recognised on your machine — PP-OCRv4, running through the ONNX Runtime the Resources page
-downloads, reads the rectangle you dragged and nothing else. Only the recognised text is
-sent, to the same relay and in the same way as a selection. The picture is never uploaded,
-and neither it nor the text it produces is stored by the app.
+**Local OCR** processes the screenshot on this computer. The image is never uploaded. If you translate the recognized text, the selected translation service applies.
 
-**Documents (document translation)** are read and written on your machine, in your own
-folder. Only the prose paragraphs are sent, to the same relay and in the same way as a
-selection; the rest of the file — code blocks, front matter, heading marks, list bullets,
-cue numbers and time codes — stays here. At most 1500 characters per request and 60 000
-characters per document.
-
-**Subtitles (subtitle translation, developer mode)** are read on your machine, from the one
-rectangle you picked and nothing else, about once a second while a reading is running. Only
-the text that comes back from that rectangle is sent, to the same relay and under the same
-daily allowance as a selection, and only when what was read has changed. The picture is
-never uploaded and nothing about it is stored; stopping the reading, quitting Glossy or
-turning developer mode off ends it.
-
-**Definitions** for single words are asked of the relay first, which looks the word up on a
-public dictionary endpoint — the word travels there and nothing else does. Only when the
-relay has no entry for it is `api.dictionaryapi.dev` asked, a public service that just
-receives the word in the same way.
-
-**Exchange rates** are fetched when a currency amount is recognised, from the relay or from
-a public rates endpoint, and carry a base currency code and nothing about you.
+**Online translation** can send a word to the relay and public dictionary services for definitions, or translate its surrounding sentence when that option is enabled. Exchange-rate requests use a currency code. Online fallback can send text to other configured services.
 
 **Update checks** are off by default. Turned on in the settings, the app asks GitHub for
 `releases/latest` of this repository.
@@ -77,8 +51,7 @@ The services above receive what they are sent under their own privacy policies.
 
 ## 中文
 
-Glossy 没有账号、没有统计分析、没有遥测，也不会记录你选了什么。只有当你要求翻译时，文本才会离开
-本机，而且只发送你要求翻译的那段文字。
+Glossy 无需账号，不收集使用统计或遥测数据。翻译文本的处理位置取决于所选服务。
 
 **文本发给谁** —— 取决于你在设置里选的渠道：
 
@@ -92,25 +65,11 @@ Glossy 没有账号、没有统计分析、没有遥测，也不会记录你选�
   从本机**直接发往那个服务**：你自己的 APP ID 与密钥对应的百度 `fanyi-api.baidu.com`，或者你为兼容
   OpenAI 的渠道填写的地址。项目自己的中转服务完全不在链路上，收不到任何东西，也无从统计。那个服务
   按自己的隐私政策处理收到的文本，看到的是账号持有者本人的请求。
-- **什么都不发** —— `offline` 在本机翻译，用的是从「资源」页下载的模型。不发出任何请求，也没有额度可计。
+- **离线翻译（3.1.1 起）**使用「离线资源」下载的本机模型。离线翻译不会将原文或所在句子发送给翻译或词典服务器，也不会查询在线词典和汇率。模型缺失或运行失败时直接报错，切换服务不会自动重发离线原文。旧版可能联网查词或重试，请先升级再翻译敏感内容。
 
-**截图（OCR 翻译）**在本机完成：识别也用本机——PP-OCRv4 跑在「资源」页下载的 ONNX Runtime 上，
-读的就是你框选的那块矩形，别的都不读。发送出去的只有识别出来的文字，走的是和划词同一个中转服务、同一条路径。
-图片从不上传，应用也不保存这张图或它识别出的文字。
+**本地 OCR** 在电脑上处理选取的屏幕区域，截图不会上传。若继续翻译识别出的文字，文字的去向取决于选择的翻译服务。
 
-**文档（文档翻译）** 在本机读取、写回你自己的文件夹。发送出去的只有正文段落，走的是和划词
-同一个中转服务、同一条路径；文件里其余的内容——代码块、前置元数据、标题符号、列表符号、字幕
-序号与时间码——都留在这里。每次请求最多 1500 个字符，整个文档最多 60 000 个字符。
-
-**字幕（字幕翻译，开发者模式）**在本机读取，读的就是你框选的那一块矩形，识别期间大约每秒读一次。
-发送出去的只有那块矩形识别出来的文字，走的是和划词同一个中转服务、同一份每日额度，而且只在读到的
-内容变化时才发送。图片从不上传，也不保存；停止识别、退出 Glossy 或关掉开发者模式都会结束它。
-
-单词释先问中转服务，由它去公共的词典接口查——发出去的就只有那个单词。中转没有这个词的条目时，
-才会去问公共的 `api.dictionaryapi.dev`，它同样只会收到那个单词。
-
-**汇率**在识别到货币金额时查询，走中转服务或公开的汇率端点，只带一个基准货币代码，不含任何与你
-相关的信息。
+**在线翻译**可能将单词发给中转服务和公开词典查询释义。开启例句上下文时，还可能翻译单词所在的句子。汇率查询只需要货币代码。启用在线服务回退时，其他已配置的服务也可能收到原文。
 
 **更新检查**默认关闭。在设置里打开后，应用会向 GitHub 查询本仓库的 `releases/latest`。
 
