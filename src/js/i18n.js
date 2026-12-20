@@ -11,6 +11,21 @@
  */
 (function (Glossy) {
   const ENGLISH = {
+    "cleanup.title": "Organize text",
+    "cleanup.hint": "Preview local changes before translating. Lists and paragraph breaks are preserved. Review each suggested join.",
+    "cleanup.join": "Join wrapped lines",
+    "cleanup.hyphen": "Remove a possible line-end hyphen",
+    "cleanup.spaces": "Clean extra spaces",
+    "cleanup.before": "Original",
+    "cleanup.after": "Preview",
+    "cleanup.preview": "Update preview",
+    "cleanup.apply": "Apply changes",
+    "cleanup.undo": "Restore original",
+    "cleanup.unchanged": "No changes suggested with these options.",
+    "cleanup.ready": "Review the preview, then apply. This does not start a translation.",
+    "cleanup.applied": "Changes applied. Translate when ready.",
+    "cleanup.stale": "The source changed. Review the updated preview before applying.",
+    "cleanup.conflict": "The text has been edited since applying. Restore was skipped to keep your edits.",
     "dev.enter": "Unlock",
     "dev.exit": "Exit",
     "dev.cancel": "Cancel",
@@ -648,6 +663,21 @@
   };
 
   const CHINESE = {
+    "cleanup.title": "整理文本",
+    "cleanup.hint": "在本地预览修改，确认后再翻译。保留列表和段落边界，请逐处检查合并建议。",
+    "cleanup.join": "合并段内换行",
+    "cleanup.hyphen": "移除可能由换行产生的连字符",
+    "cleanup.spaces": "清理多余空格",
+    "cleanup.before": "修改前",
+    "cleanup.after": "整理预览",
+    "cleanup.preview": "更新预览",
+    "cleanup.apply": "应用修改",
+    "cleanup.undo": "还原原文",
+    "cleanup.unchanged": "当前选项下没有建议修改。",
+    "cleanup.ready": "请检查预览后应用，应用修改不会开始翻译。",
+    "cleanup.applied": "已应用修改，可继续编辑或翻译。",
+    "cleanup.stale": "原文已变化，已更新预览，请重新确认后应用。",
+    "cleanup.conflict": "应用后文本已被编辑，为保留你的修改，本次没有还原。",
     "dev.enter": "解锁",
     "dev.exit": "退出",
     "dev.cancel": "取消",

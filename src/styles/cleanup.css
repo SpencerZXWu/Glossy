@@ -1,0 +1,15 @@
+.text-cleanup { margin: 12px 0; padding: 12px; border: 1px solid var(--line, #8884); border-radius: 12px; background: var(--g-surface, #8881); min-width: 0; }
+.text-cleanup summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.text-cleanup .hint { margin: 10px 0; font-size: 12px; line-height: 1.6; }
+.cleanup-options, .cleanup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.cleanup-options .check, .cleanup-change { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; line-height: 1.6; }
+.cleanup-options input, .cleanup-change input { flex: 0 0 auto; margin-top: 3px; accent-color: var(--accent); }
+.cleanup-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.cleanup-preview { min-width: 0; font-size: 12px; }
+.cleanup-preview textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--line, #8884); border-radius: 8px; background: var(--g-surface, #8881); color: inherit; font: inherit; line-height: 1.6; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cleanup-changes { max-height: 180px; overflow-y: auto; }
+.cleanup-change { margin: 8px 0; padding: 8px; border-radius: 8px; background: #8881; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cleanup-actions button { border: 1px solid var(--line, #8884); border-radius: 8px; padding: 7px 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cleanup-actions button:hover { background: var(--g-surface-hover, #8882); }
+.cleanup-actions button:disabled { opacity: .4; cursor: default; }
+.text-cleanup :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

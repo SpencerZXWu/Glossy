@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.5.0] 钇 Yttrium - 2026-12-20
+
+- 文本翻译页和 OCR 确认页新增本地文本整理，提供原文与结果预览、逐处合并选择、应用和还原。
+- 保守建议合并连续长段落中的换行。保留空行、编号、列表、缩进及常见代码结构。英文跨行连字符和多余空格清理默认关闭。
+- 预览后修改原文时要求重新确认，应用后继续编辑时阻止还原覆盖新内容。清空输入时同步清除预览。
+- 整理操作不发起翻译请求，保留未修改换行的格式。OCR 暂仅依据识别文本判断，不使用文字框几何信息。
+
 ## [3.4.0] 钇 Yttrium - 2026-12-20
 
 - 降低历史记录上限时保留最近的记录。翻译期间关闭历史记录后，返回的译文不再写入历史。删除记录、清空历史或调整上限时清空翻译缓存。

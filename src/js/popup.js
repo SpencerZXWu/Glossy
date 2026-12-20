@@ -1119,6 +1119,7 @@
         onChooseService: toggleServiceMenu,
         confirmKey: preferences.confirmKey,
         onTranslate: (chosen) => run(chosen, false),
+        onCleanupLayout: () => place(false),
       },
     );
     size = { width: 0, height: 0 };

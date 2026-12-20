@@ -397,6 +397,15 @@
     translate.addEventListener("click", submit);
     target.appendChild(translate);
 
+    Glossy.textCleanup?.mount(target, {
+      onLayout: opts.onCleanupLayout,
+      read,
+      write: (value) => {
+        block.textContent = value;
+        translate.disabled = !read();
+      },
+    });
+
     // Picking a provider here only changes the choice. The explicit button
     // submits the edited OCR text after the user has checked it.
     foot(target, opts.provider, opts);

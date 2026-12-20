@@ -377,7 +377,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "3.4.0";
+        return "3.5.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;

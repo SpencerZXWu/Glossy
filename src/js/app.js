@@ -2815,6 +2815,7 @@
     demoDetected = "";
     resetDemoLanguages();
     els.demoText.value = "";
+    els.demoText.parentElement.querySelector(".text-cleanup")?.dispatchEvent(new Event("cleanup-reset"));
     els.demoCard.hidden = true;
     els.demoHeadword.textContent = "";
     els.demoResult.innerHTML = "";
@@ -3646,6 +3647,15 @@
   });
   els.demoService.addEventListener("change", () => chooseService(els.demoService.value));
   els.demoClear.addEventListener("click", clearDemo);
+  const cleanupPanel = Glossy.textCleanup.mount(els.demoText.parentElement, {
+    read: () => els.demoText.value,
+    write: (value) => {
+      els.demoText.value = value;
+      els.demoText.setSelectionRange(0, 0);
+      els.demoText.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+  });
+  els.demoText.after(cleanupPanel);
   els.demoText.addEventListener("keydown", (event) => {
     // Which key confirms is the reader's own setting, and the card they paste
     // into answers to the same one (**Shortcuts → the text you typed**).
