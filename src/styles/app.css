@@ -3099,6 +3099,7 @@ input:focus-visible {
 }
 :root[data-theme="dark"] .element-field .atom { opacity: .15; }
 #page-updates { min-height: 100%; }
+#selectionHint { overflow-wrap: anywhere; }
 #elementSignature {
   flex: 1 0 auto;
   position: relative;
@@ -3111,7 +3112,7 @@ input:focus-visible {
 }
 #elementSignature .atom {
   width: min(51%, 46vh);
-  right: max(-3%, -9px);
+  right: 0;
   opacity: 1;
 }
 .element-type {

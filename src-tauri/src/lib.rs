@@ -148,11 +148,11 @@ fn save_settings(
             }
         };
     }
+    settings.save(&app)?;
+    state.set_settings(settings.clone());
     if settings.history_limit != before.history_limit {
         history::set_limit(&app, settings.history_limit);
     }
-    settings.save(&app)?;
-    state.set_settings(settings.clone());
 
     // The tray menu names the shortcuts the settings hold, and one of them can
     // have just been recorded or cleared.
@@ -287,6 +287,7 @@ async fn translate_text(
     source_lang: Option<String>,
     target_lang: Option<String>,
     offline_only: Option<bool>,
+    force_refresh: Option<bool>,
 ) -> Result<TranslationResult, String> {
     let mut settings = state.settings();
     // A settings change in a different window must not turn a local request
@@ -298,9 +299,17 @@ async fn translate_text(
         source: source_lang,
         target: target_lang,
     };
-    let mut result = translate::translate(&text, &settings, &languages).await?;
+    let mut result = translate::translate_with_cache(
+        &text,
+        &settings,
+        &languages,
+        force_refresh.unwrap_or(false),
+    )
+    .await?;
     attach_conversions(&app, &settings, &mut result).await;
-    history::record(&app, &result, settings.history_limit);
+    // Respect a lower limit or disabled history while a translation was pending.
+    let limit = settings.history_limit.min(state.settings().history_limit);
+    history::record(&app, &result, limit);
     // The application window keeps its own copy of the history; it reloads on
     // this so a translation made while it was open shows up without a restart.
     let _ = app.emit("glossy://history", ());

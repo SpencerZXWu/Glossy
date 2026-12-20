@@ -2,6 +2,7 @@
 
 mod api_baidu;
 mod api_chat;
+mod cache;
 mod cloud;
 mod dictionary;
 mod google;
@@ -272,7 +273,7 @@ impl WordDetails {
 /// Language pair chosen for one translation. Both sides are optional: an absent
 /// (or `auto`) source is detected by the provider, and an absent target follows
 /// the settings.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Languages {
     pub source: Option<String>,
@@ -376,7 +377,7 @@ pub fn transport_failed(error: &reqwest::Error) -> String {
 /// source is named rather than detected because the picture is in one language
 /// and the same reading comes back every tick — asking the provider to work it
 /// out again would cost a round trip per line for an answer that cannot change.
-pub async fn translate_pair(
+async fn translate_pair_uncached(
     text: &str,
     source: &str,
     target: &str,
@@ -412,11 +413,65 @@ pub async fn translate_pair(
     Ok(result)
 }
 
+fn selection_cache_key(
+    text: &str,
+    settings: &Settings,
+    languages: &Languages,
+) -> Result<String, String> {
+    serde_json::to_string(&("selection", text.trim(), settings, languages))
+        .map_err(|e| e.to_string())
+}
+
+pub fn clear_cache() {
+    cache::shared().clear();
+}
+
+pub async fn translate(
+    text: &str,
+    settings: &Settings,
+    languages: &Languages,
+) -> Result<TranslationResult, String> {
+    translate_with_cache(text, settings, languages, false).await
+}
+
+pub async fn translate_with_cache(
+    text: &str,
+    settings: &Settings,
+    languages: &Languages,
+    force: bool,
+) -> Result<TranslationResult, String> {
+    if text.trim().is_empty() || text.chars().count() > MAX_TEXT_CHARS {
+        return translate_uncached(text, settings, languages).await;
+    }
+    let key = selection_cache_key(text, settings, languages)?;
+    cache::shared()
+        .run(key, force, || translate_uncached(text, settings, languages))
+        .await
+}
+
+pub async fn translate_pair(
+    text: &str,
+    source: &str,
+    target: &str,
+    settings: &Settings,
+) -> Result<TranslationResult, String> {
+    if text.trim().is_empty() || text.chars().count() > MAX_TEXT_CHARS {
+        return translate_pair_uncached(text, source, target, settings).await;
+    }
+    let key = serde_json::to_string(&("pair", text.trim(), source, target, settings))
+        .map_err(|e| e.to_string())?;
+    cache::shared()
+        .run(key, false, || {
+            translate_pair_uncached(text, source, target, settings)
+        })
+        .await
+}
+
 /// Translates `text` according to `settings`.
 ///
 /// The answer arrives as soon as the provider has it; the word details go
 /// through `word_details`, so nothing here waits for the slow public lookups.
-pub async fn translate(
+async fn translate_uncached(
     text: &str,
     settings: &Settings,
     languages: &Languages,
@@ -600,7 +655,11 @@ pub async fn sentence_context(
     let client = client().ok()?;
     let source = languages.source_code();
     let (target, _) = resolve_target(&text, &settings.target_lang, languages, settings);
-    let result = call_provider(&client, settings, &text, source, &target, Kind::Sentence)
+    let key = serde_json::to_string(&("context", &text, settings, source, &target)).ok()?;
+    let result = cache::shared()
+        .run(key, false, || {
+            call_provider(&client, settings, &text, source, &target, Kind::Sentence)
+        })
         .await
         .ok()?;
     let translation = result.translation.trim().to_string();
@@ -977,6 +1036,45 @@ fn resembles(a: &str, b: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cache_keys_separate_provider_credentials_parameters_languages_and_lines() {
+        use super::*;
+        let settings = Settings::default();
+        let languages = Languages::default();
+        let key = selection_cache_key("one\ntwo", &settings, &languages).unwrap();
+        assert_ne!(
+            key,
+            selection_cache_key("one two", &settings, &languages).unwrap()
+        );
+        let mut changed = settings.clone();
+        changed.set_service(Service::Offline);
+        assert_ne!(
+            key,
+            selection_cache_key("one\ntwo", &changed, &languages).unwrap()
+        );
+        for field in 0..4 {
+            let mut changed = settings.clone();
+            match field {
+                0 => changed.api_openai.endpoint = "https://example.invalid".into(),
+                1 => changed.api_openai.model = "other-model".into(),
+                2 => changed.api_openai.api_key = "fixture-only-key".into(),
+                _ => changed.api_openai.extra_params = r#"{ "temperature": 0.2 }"#.into(),
+            }
+            assert_ne!(
+                key,
+                selection_cache_key("one\ntwo", &changed, &languages).unwrap()
+            );
+        }
+        let pair = Languages {
+            source: Some("en".into()),
+            target: Some("zh-CN".into()),
+        };
+        assert_ne!(
+            key,
+            selection_cache_key("one\ntwo", &settings, &pair).unwrap()
+        );
+    }
+
     use super::*;
 
     #[test]

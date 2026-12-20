@@ -466,7 +466,7 @@
     Glossy.invoke("popup_painted").catch(() => {});
   }
 
-  async function run(selection, replaceSelection = canOverwrite) {
+  async function run(selection, replaceSelection = canOverwrite, forceRefresh = false) {
     const fromOcr = document.body.dataset.state === "recognized";
     const value = String(selection || "").trim();
     if (!value || (replaceSelection && value.length < minimumLength())) return;
@@ -504,6 +504,7 @@
       const result = await Glossy.invoke("translate_text", {
         text: value,
         offlineOnly: offlineText,
+        forceRefresh,
         sourceLang: pair.source === AUTO ? null : pair.source,
         targetLang: pair.target,
       });
@@ -558,6 +559,7 @@
 
     Glossy.render.result(content, result, {
       showOriginal: preferences.showOriginal,
+      onRefresh: () => run(text, canOverwrite, true),
       compact: preferences.compactPopup === true,
       overwrite: canOverwrite,
       pending: true,
@@ -613,6 +615,7 @@
     serviceMenu = null;
     Glossy.render.result(content, result, {
       showOriginal: preferences.showOriginal,
+      onRefresh: () => run(text, canOverwrite, true),
       compact: preferences.compactPopup === true,
       overwrite: canOverwrite,
       confirmKey: preferences.confirmKey,

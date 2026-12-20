@@ -185,6 +185,14 @@
       overwriteButton = write;
     }
     if (!row.childNodes.length) return row;
+    if (typeof opts.onRefresh === "function") {
+      const refresh = node("button", "history-step refresh-translation");
+      refresh.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>';
+      refresh.type = "button";
+      name(refresh, "render.refresh");
+      refresh.addEventListener("click", opts.onRefresh);
+      row.appendChild(refresh);
+    }
     const steps = historyNav(opts);
     if (steps) row.appendChild(steps);
     row.appendChild(brand());

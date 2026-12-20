@@ -88,13 +88,18 @@
         actions.append(
           star,
           historyButton("history.copy", COPY_ICON, async () => {
-            await Glossy.invoke("copy_text", { text: String(result.translation || "") }).catch(
+            const copied = await Glossy.invoke("copy_text", { text: String(result.translation || "") }).catch(
               () => false,
             );
-            showToast(Glossy.i18n.t("toast.copied"));
+            showToast(Glossy.i18n.t(copied ? "toast.copied" : "dev.copyFailure"));
           }),
           historyButton("history.remove", REMOVE_ICON, async () => {
-            await Glossy.invoke("history_remove", { id: entry.id }).catch(() => null);
+            try {
+              await Glossy.invoke("history_remove", { id: entry.id });
+            } catch (error) {
+              showToast(Glossy.errorMessage(error));
+              return;
+            }
             await loadHistory();
           }),
         );
@@ -126,7 +131,12 @@
     }
 
     async function clearHistory() {
-      await Glossy.invoke("history_clear").catch(() => null);
+      try {
+        await Glossy.invoke("history_clear");
+      } catch (error) {
+        showToast(Glossy.errorMessage(error));
+        return;
+      }
       await loadHistory();
       showToast(Glossy.i18n.t("history.cleared"));
     }

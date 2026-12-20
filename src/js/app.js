@@ -889,6 +889,7 @@
 
   function syncService() {
     const service = els.service.value;
+    els.demoService.value = service;
     $("fallbackPanel").hidden = service === "offline";
     $("offlineHint").hidden = service !== "offline";
     $("caiyunHint").hidden = service !== "cloud-caiyun";
@@ -1970,13 +1971,18 @@
       actions.className = "history-actions";
       actions.append(
         historyButton("vocabulary.copy", COPY_ICON, async () => {
-          await Glossy.invoke("copy_text", { text: String(result.translation || "") }).catch(
+          const copied = await Glossy.invoke("copy_text", { text: String(result.translation || "") }).catch(
             () => false,
           );
-          showToast(Glossy.i18n.t("toast.copied"));
+          showToast(Glossy.i18n.t(copied ? "toast.copied" : "dev.copyFailure"));
         }),
         historyButton("vocabulary.drop", REMOVE_ICON, async () => {
-          await Glossy.invoke("vocabulary_remove", { id: entry.id }).catch(() => null);
+          try {
+            await Glossy.invoke("vocabulary_remove", { id: entry.id });
+          } catch (error) {
+            showToast(Glossy.errorMessage(error));
+            return;
+          }
           await loadVocabulary();
         }),
       );
@@ -2008,7 +2014,12 @@
   }
 
   async function clearVocabulary() {
-    await Glossy.invoke("vocabulary_clear").catch(() => null);
+    try {
+      await Glossy.invoke("vocabulary_clear");
+    } catch (error) {
+      showToast(Glossy.errorMessage(error));
+      return;
+    }
     // Nothing is left to give away.
     revealedWords.clear();
     await loadVocabulary();
@@ -2491,10 +2502,11 @@
       syncDemoHint();
     });
 
-  async function runDemo(value) {
+  async function runDemo(value, forceRefresh = false) {
     const text = String(value || "").trim();
     if (!text) return;
 
+    if (text !== highlighted().trim()) els.selectionHint.textContent = "";
     demoValue = text;
     demoOffline = els.service.value === "offline";
     demoResult = null;
@@ -2509,6 +2521,7 @@
       const result = await Glossy.invoke("translate_text", {
         text,
         offlineOnly: demoOffline,
+        forceRefresh,
         sourceLang: demoPair.source === AUTO ? null : demoPair.source,
         targetLang: demoPair.target,
       });
@@ -2578,7 +2591,7 @@
   }
 
   function syncDemoHistory() {
-    for (const arrow of els.demoResult.querySelectorAll(".history-step")) {
+    for (const arrow of els.demoResult.querySelectorAll(".history-step[data-step]")) {
       arrow.disabled = !historyNeighbor(demoResult, Number(arrow.dataset.step));
     }
   }
@@ -2621,6 +2634,7 @@
       },
       onHistory: Number(els.historyLimit.value) > 0 ? stepDemoHistory : null,
       onChooseService: openServicePicker,
+      onRefresh: () => runDemo(demoValue, true),
       onUpdate: () => els.updatePage.click(),
     });
     syncDemoHistory();
@@ -2739,10 +2753,8 @@
     runDemo(value);
   }
 
-  /** Text the user highlighted, in the box or anywhere else on the page. */
+  /** Only the input selection belongs to a text translation. */
   function highlighted() {
-    const onPage = String(window.getSelection() || "").trim();
-    if (onPage) return onPage;
     const start = els.demoText.selectionStart;
     const end = els.demoText.selectionEnd;
     if (typeof start === "number" && typeof end === "number" && end > start) {
@@ -2753,7 +2765,10 @@
 
   function translateHighlighted() {
     const picked = highlighted().trim();
-    if (!picked) return;
+    if (!picked) {
+      els.selectionHint.textContent = "";
+      return;
+    }
     els.selectionHint.textContent = picked.length > 42 ? picked.slice(0, 42) + "…" : picked;
     // A brand new selection starts from the configured languages again, exactly
     // like the popup does for every captured selection.
@@ -3152,8 +3167,8 @@
       displayScale: window.devicePixelRatio,
     };
     try {
-      await Glossy.invoke("copy_text", { text: JSON.stringify(summary, null, 2) });
-      showToast(Glossy.i18n.t("render.copied"));
+      const copied = await Glossy.invoke("copy_text", { text: JSON.stringify(summary, null, 2) });
+      showToast(Glossy.i18n.t(copied ? "render.copied" : "dev.copyFailure"));
     } catch {
       showToast(Glossy.i18n.t("dev.copyFailure"));
     }
@@ -3279,8 +3294,8 @@
   els.dataCopy.addEventListener("click", async () => {
     if (!devReport) return;
     try {
-      await Glossy.invoke("copy_text", { text: JSON.stringify(devReport, null, 2) });
-      showToast(Glossy.i18n.t("data.copied"));
+      const copied = await Glossy.invoke("copy_text", { text: JSON.stringify(devReport, null, 2) });
+      showToast(Glossy.i18n.t(copied ? "data.copied" : "dev.copyFailure"));
     } catch (error) {
       showToast(Glossy.errorMessage(error));
     }
@@ -3614,6 +3629,12 @@
     }
   });
 
+  els.demoText.addEventListener("selectionchange", () => {
+    if (!highlighted().trim()) els.selectionHint.textContent = "";
+  });
+  els.demoText.addEventListener("input", () => {
+    els.selectionHint.textContent = "";
+  });
   els.demoText.addEventListener("mouseup", () => setTimeout(translateHighlighted, 0));
   els.demoText.addEventListener("keyup", (event) => {
     // A selection made with the keyboard (Shift+arrows, Ctrl+A) translates too.

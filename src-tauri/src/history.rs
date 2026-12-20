@@ -209,6 +209,7 @@ pub fn get(id: u64) -> Option<Entry> {
 }
 
 pub fn remove(app: &AppHandle, id: u64) {
+    crate::translate::clear_cache();
     if let Ok(mut guard) = ENTRIES.lock() {
         guard.retain(|entry| entry.id != id);
     }
@@ -216,6 +217,7 @@ pub fn remove(app: &AppHandle, id: u64) {
 }
 
 pub fn clear(app: &AppHandle) {
+    crate::translate::clear_cache();
     if let Ok(mut guard) = ENTRIES.lock() {
         guard.clear();
     }
@@ -224,23 +226,15 @@ pub fn clear(app: &AppHandle) {
 
 /// Drops everything past `limit`, for when the user lowers the cap.
 pub fn set_limit(app: &AppHandle, limit: u32) {
-    let changed = match ENTRIES.lock() {
-        Ok(mut guard) => {
-            if guard.len() > limit as usize {
-                guard.truncate(limit as usize);
-                true
-            } else {
-                // Turning the history off also forgets what is already there.
-                limit == 0 && !guard.is_empty()
-            }
-        }
-        Err(_) => false,
-    };
-    if limit == 0 || changed {
-        clear(app);
-    } else {
-        store(app);
+    if let Ok(mut guard) = ENTRIES.lock() {
+        trim_history(&mut guard, limit);
     }
+    crate::translate::clear_cache();
+    store(app);
+}
+
+fn trim_history(entries: &mut Vec<Entry>, limit: u32) {
+    entries.truncate(limit as usize);
 }
 
 fn store(app: &AppHandle) {
@@ -296,6 +290,21 @@ mod tests {
             at: 0,
             result: result.clone(),
         }
+    }
+
+    #[test]
+    fn lowering_limit_preserves_recent_entries_until_disabled() {
+        let mut entries = vec![
+            entry(2, &result("two", "二")),
+            entry(1, &result("one", "一")),
+        ];
+        trim_history(&mut entries, 1);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, 2);
+        trim_history(&mut entries, 5);
+        assert_eq!(entries.len(), 1);
+        trim_history(&mut entries, 0);
+        assert!(entries.is_empty());
     }
 
     #[test]

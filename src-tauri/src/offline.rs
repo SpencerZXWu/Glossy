@@ -686,6 +686,7 @@ static LOADED: Mutex<Vec<(&'static str, Model)>> = Mutex::new(Vec::new());
 /// Forgets the loaded models, so the next translation opens them again. Called
 /// when the files they were built from are removed.
 pub fn forget() {
+    crate::translate::clear_cache();
     if let Ok(mut guard) = LOADED.lock() {
         guard.clear();
     }
