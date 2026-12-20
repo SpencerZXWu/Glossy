@@ -35,11 +35,11 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 
 | 下载 | 适用场景 |
 | --- | --- |
-| [EXE 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64-setup.exe) | 推荐个人用户，按向导安装 |
-| [MSI 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64_en-US.msi) | 安装脚本或批量部署 |
-| [便携版 ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64_portable.zip) | 完整解压后运行 glossy.exe，保留同目录的 WebView2Loader.dll |
+| [EXE 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64-setup.exe) | 推荐个人用户，按向导安装 |
+| [MSI 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_en-US.msi) | 安装脚本或批量部署 |
+| [便携版 ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_portable.zip) | 完整解压后运行 glossy.exe，保留同目录的 WebView2Loader.dll |
 
-当前安装包未签名，Windows 可能提示未知发布者。请核对[校验文件](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/SHA256SUMS.txt)。升级前从系统托盘退出 Glossy。
+当前安装包未签名，Windows 可能提示未知发布者。请核对[校验文件](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/SHA256SUMS.txt)。升级前从系统托盘退出 Glossy。
 
 ## 使用方法
 
@@ -68,7 +68,7 @@ Glossy is a free, open-source translation tool for Windows 11 x64. Select text a
 
 ### Download
 
-[EXE installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64-setup.exe) · [MSI installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64_en-US.msi) · [Portable ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/Glossy_3.5.0_x64_portable.zip) · [SHA-256 checksums](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.0/SHA256SUMS.txt)
+[EXE installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64-setup.exe) · [MSI installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_en-US.msi) · [Portable ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_portable.zip) · [SHA-256 checksums](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/SHA256SUMS.txt)
 
 WebView2 is required. Exit Glossy from the tray before upgrading. For the portable version, extract the entire ZIP and keep WebView2Loader.dll next to glossy.exe. Press Ctrl + Alt + G to open Settings or Ctrl + Alt + C to translate the selection or clipboard.
 

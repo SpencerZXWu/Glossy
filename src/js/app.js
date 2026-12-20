@@ -2027,6 +2027,33 @@
   }
 
   /** Writes the settings to Documents and reports where they landed. */
+  async function transferVocabulary(action) {
+    const buttons = [$("vocabularyExport"), $("vocabularyImport"), els.vocabularyClear];
+    buttons.forEach((button) => { button.disabled = true; });
+    const status = $("vocabularyTransferStatus");
+    status.textContent = Glossy.i18n.t("vocabulary.transferWait");
+    try {
+      const result = action === "export"
+        ? await Glossy.invoke("vocabulary_export")
+        : await Glossy.invoke("vocabulary_import");
+      if (result == null) { status.textContent = ""; return; }
+      if (action === "import") {
+        await loadVocabulary();
+        status.textContent = Glossy.i18n.t("vocabulary.imported", result.added, result.duplicates, result.capacitySkipped);
+      } else {
+        status.textContent = Glossy.i18n.t("vocabulary.exported", result);
+      }
+      showToast(status.textContent);
+    } catch (error) {
+      const raw = String(error?.message || error);
+      const key = raw.startsWith("wordbook_") ? "vocabulary." + raw.replace(/_([a-z])/g, (_, c) => c.toUpperCase()) : null;
+      status.textContent = key ? Glossy.i18n.t(key) : Glossy.errorMessage(error);
+      showToast(status.textContent);
+    } finally {
+      buttons.forEach((button) => { button.disabled = false; });
+    }
+  }
+
   async function exportSettings() {
     try {
       const path = await Glossy.invoke("export_settings");
@@ -3003,6 +3030,8 @@
 
   els.vocabularySearch.addEventListener("input", renderVocabulary);
   els.vocabularyClear.addEventListener("click", clearVocabulary);
+  $("vocabularyExport").addEventListener("click", () => transferVocabulary("export"));
+  $("vocabularyImport").addEventListener("click", () => transferVocabulary("import"));
   els.vocabularyHide.addEventListener("change", () => {
     // Turning the test on hides everything again, including what an earlier run
     // had already given away.

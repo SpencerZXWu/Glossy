@@ -131,6 +131,8 @@
     "unit_details",
     "update_capability",
     "vocabulary_clear",
+    "vocabulary_export",
+    "vocabulary_import",
     "vocabulary_keeps",
     "vocabulary_list",
     "vocabulary_remove",

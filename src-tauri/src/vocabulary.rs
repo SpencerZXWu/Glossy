@@ -17,6 +17,8 @@ use tauri::{AppHandle, Manager};
 use crate::log::note;
 use crate::translate::{TranslationResult, WordDetails};
 
+pub mod transfer;
+
 /// Largest wordbook the file keeps. Kept well above the history cap, because a
 /// book the user filled on purpose is not a log that overwrites itself.
 pub const MAX_ENTRIES: usize = 2000;
@@ -220,18 +222,46 @@ fn store(app: &AppHandle) {
     };
     let snapshot = match ENTRIES.lock() {
         // A poisoned lock still holds data worth keeping, so read it anyway.
-        Ok(guard) => guard.clone(),
-        Err(poisoned) => poisoned.into_inner().clone(),
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
     };
-    let Ok(raw) = serde_json::to_string(&snapshot) else {
-        return;
-    };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Err(error) = std::fs::write(&path, raw) {
+    if let Err(error) = write_entries(&path, &snapshot) {
         note!("Glossy could not write its wordbook: {error}");
     }
+}
+
+fn write_entries(path: &std::path::Path, entries: &[Entry]) -> std::io::Result<()> {
+    let raw = serde_json::to_vec(entries)?;
+    write_atomic(path, &raw)
+}
+
+fn write_atomic(path: &std::path::Path, raw: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    static TEMP_ID: AtomicU64 = AtomicU64::new(0);
+    let temporary = path.with_file_name(format!(
+        ".glossy-wordbook-{}-{}-{}.tmp",
+        std::process::id(),
+        now(),
+        TEMP_ID.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    let outcome = (|| {
+        file.write_all(raw)?;
+        file.sync_all()?;
+        Ok::<(), std::io::Error>(())
+    })();
+    drop(file);
+    let outcome = outcome.and_then(|()| std::fs::rename(&temporary, path));
+    if outcome.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    outcome
 }
 
 #[cfg(test)]

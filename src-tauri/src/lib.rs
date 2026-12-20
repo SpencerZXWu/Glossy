@@ -461,6 +461,20 @@ async fn history_reopen(
 
 /// The wordbook as the settings window lists it, newest first.
 #[tauri::command]
+async fn vocabulary_export(app: AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || vocabulary::transfer::export(&app))
+        .await
+        .map_err(|_| "wordbook_write_failed".to_string())?
+}
+
+#[tauri::command]
+async fn vocabulary_import(app: AppHandle) -> Result<Option<vocabulary::transfer::Report>, String> {
+    tauri::async_runtime::spawn_blocking(move || vocabulary::transfer::import(&app))
+        .await
+        .map_err(|_| "wordbook_read_failed".to_string())?
+}
+
+#[tauri::command]
 fn vocabulary_list() -> Vec<vocabulary::Entry> {
     vocabulary::list()
 }
@@ -1058,6 +1072,8 @@ pub fn run() {
             history_neighbors,
             history_reopen,
             vocabulary_list,
+            vocabulary_export,
+            vocabulary_import,
             vocabulary_toggle,
             vocabulary_keeps,
             vocabulary_remove,

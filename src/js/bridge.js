@@ -179,7 +179,7 @@
     const kept = index === -1;
     if (kept) {
       previewWordId += 1;
-      previewVocabulary.unshift({ id: previewWordId, at: Date.now(), result });
+      previewVocabulary.unshift({ id: previewWordId, at: Math.floor(Date.now() / 1000), result });
     } else {
       previewVocabulary.splice(index, 1);
     }
@@ -350,6 +350,9 @@
         return null;
       case "history_list":
         return [];
+      case "vocabulary_export":
+      case "vocabulary_import":
+        return null;
       case "vocabulary_list":
         return previewVocabulary.map((entry) => ({ ...entry }));
       case "vocabulary_toggle":
@@ -377,7 +380,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "3.5.0";
+        return "3.5.1";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;

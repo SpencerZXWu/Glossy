@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [3.5.1] 钇 Yttrium - 2026-12-20
+
+- 生词本新增 JSON 导出和导入，使用系统文件对话框选择位置，完整保留译文、音标、释义、例句及收藏时间。
+- 导入采用合并模式，相同原文和目标语言保留现有条目，显示新增、重复及容量不足数量。兼容 Glossy 导出文件及旧版 vocabulary.json 数组。
+- 导入校验完整文件，重新分配条目编号，保存成功后再更新内存。生词本写入使用临时文件与整体替换，防止失败时截断原文件。
+- 生词本原有上限为 2000 条。单文件导入导出上限为 32 MB，全部在本地处理。
+
 ## [3.5.0] 钇 Yttrium - 2026-12-20
 
 - 文本翻译页和 OCR 确认页新增本地文本整理，提供原文与结果预览、逐处合并选择、应用和还原。

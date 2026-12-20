@@ -11,6 +11,19 @@
  */
 (function (Glossy) {
   const ENGLISH = {
+    "vocabulary.export": "Export…",
+    "vocabulary.import": "Import…",
+    "vocabulary.transferHint": "Export all saved entries as JSON, including definitions and examples. Import merges entries without replacing existing ones. The wordbook holds up to 2,000 entries. Files stay on your device.",
+    "vocabulary.transferWait": "Choose a file in the dialog…",
+    "vocabulary.exported": "Wordbook exported to {0}",
+    "vocabulary.imported": "Added {0}. Already saved {1}. Not added because the book is full {2}.",
+    "vocabulary.wordbookInvalid": "This file is not a valid Glossy wordbook. Your saved entries were kept.",
+    "vocabulary.wordbookUnsupported": "This wordbook format or version is not supported.",
+    "vocabulary.wordbookTooLarge": "The wordbook file exceeds the 32 MB import/export limit.",
+    "vocabulary.wordbookReadFailed": "Could not read this file. Choose a UTF-8 JSON wordbook.",
+    "vocabulary.wordbookWriteFailed": "Could not save the wordbook. Check folder permissions and available space.",
+    "vocabulary.wordbookBusy": "The wordbook is busy. Try again.",
+    "vocabulary.wordbookStoragePath": "Choose a backup location outside the app’s own wordbook storage.",
     "cleanup.title": "Organize text",
     "cleanup.hint": "Preview local changes before translating. Lists and paragraph breaks are preserved. Review each suggested join.",
     "cleanup.join": "Join wrapped lines",
@@ -663,6 +676,19 @@
   };
 
   const CHINESE = {
+    "vocabulary.export": "导出…",
+    "vocabulary.import": "导入…",
+    "vocabulary.transferHint": "导出全部收藏为 JSON，保留释义和例句。导入时合并，相同原文和目标语言保留现有条目。生词本最多 2000 条，文件仅在本地处理。",
+    "vocabulary.transferWait": "请在文件窗口中选择位置…",
+    "vocabulary.exported": "生词本已导出到 {0}",
+    "vocabulary.imported": "新增 {0} 条，已存在 {1} 条，因容量不足未导入 {2} 条。",
+    "vocabulary.wordbookInvalid": "这不是有效的 Glossy 生词本文件，已有收藏已保留。",
+    "vocabulary.wordbookUnsupported": "暂不支持此生词本格式或版本。",
+    "vocabulary.wordbookTooLarge": "生词本文件超过导入导出的 32 MB 上限。",
+    "vocabulary.wordbookReadFailed": "无法读取文件，请选择 UTF-8 编码的 JSON 生词本。",
+    "vocabulary.wordbookWriteFailed": "无法保存生词本，请检查文件夹权限和可用空间。",
+    "vocabulary.wordbookBusy": "生词本正忙，请稍后重试。",
+    "vocabulary.wordbookStoragePath": "请选择其他备份位置，不能覆盖应用内部的生词本文件。",
     "cleanup.title": "整理文本",
     "cleanup.hint": "在本地预览修改，确认后再翻译。保留列表和段落边界，请逐处检查合并建议。",
     "cleanup.join": "合并段内换行",

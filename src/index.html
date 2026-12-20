@@ -732,9 +732,13 @@
             <p class="hint" data-i18n="vocabulary.hint">Star a word to save it. When translations are hidden, click to reveal the answer.</p>
             <ul class="history" id="vocabularyList"></ul>
             <div class="demo-actions">
+              <button type="button" id="vocabularyExport" class="ghost" data-i18n="vocabulary.export">Export…</button>
+              <button type="button" id="vocabularyImport" class="ghost" data-i18n="vocabulary.import">Import…</button>
               <button type="button" id="vocabularyClear" class="ghost" data-i18n="vocabulary.clear">Forget everything</button>
               <span class="hint" id="vocabularyCount"></span>
             </div>
+            <p class="hint" data-i18n="vocabulary.transferHint">Export all saved entries as JSON. Import merges entries without replacing existing ones.</p>
+            <p class="hint" id="vocabularyTransferStatus" role="status" style="overflow-wrap:anywhere"></p>
           </section>
         </section>
         <section class="page" id="page-history" hidden>
