@@ -1,0 +1,11 @@
+.collection-draft { display: block; margin: 14px 0 7px; font-weight: 600; }
+.collection-list { list-style: none; padding: 0; display: grid; gap: 12px; }
+.collection-item { min-width: 0; padding: 12px; border: 1px solid var(--line, #8884); border-radius: 12px; background: #8881; }
+.collection-heading, .collection-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.collection-heading { justify-content: space-between; margin-bottom: 10px; }
+.collection-controls button { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+.collection-message { min-height: 1.5em; }
+#collectionCount[data-tone="error"] { color: var(--g-danger, #e86c76); }
+#collectionPanel .demo-input { width: 100%; box-sizing: border-box; white-space: pre-wrap; }
+#collectionPanel #collectionDraft, #collectionPanel .collection-item .demo-input { min-height: 96px; height: 112px; }
+#collectionPanel .demo-actions { flex-wrap: wrap; }

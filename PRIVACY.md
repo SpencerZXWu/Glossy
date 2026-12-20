@@ -4,6 +4,8 @@
 
 ## English
 
+Collected passages and their undo history stay in process memory until the app exits. Appending, reordering and organizing passages do not submit them for translation. Translate all submits the combined text to the selected service.
+
 Glossy keeps up to 64 translation entries in memory. Successful results can be reused for two minutes. Expired entries may remain until replaced or the app exits. Deleting a history item, clearing history or changing its limit clears this cache. History and vocabulary are stored separately.
 
 Glossy requires no account and collects no analytics or telemetry. Your translation mode determines where text is processed.
@@ -52,6 +54,8 @@ The services above receive what they are sent under their own privacy policies.
 <a id="zh-cn"></a>
 
 ## 中文
+
+片段收集内容与撤销记录仅在应用运行期间保留于内存，退出后清空。追加、排序和整理不会提交翻译，点击“翻译全部”才将合并文本提交给所选服务。
 
 Glossy 在内存中最多缓存 64 条翻译记录，成功的译文可在两分钟内复用。过期内容可能保留至被替换或退出应用。删除历史条目、清空历史或更改历史上限都会清空翻译缓存。历史记录和生词本单独保存。
 

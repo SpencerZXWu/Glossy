@@ -405,6 +405,7 @@
   /** Sample text the card box is filled with until the user types something. */
   /** The words and sentences the user kept, newest first. */
   let vocabulary = [];
+  let collectionPanel = null;
   /** Kept entries whose translation the self-test has already given away. */
   const revealedWords = new Set();
   /** `"mica"` once the backend reports a backdrop behind the window. */
@@ -2254,6 +2255,7 @@
 
   /** Re-applies the interface language to everything the script writes itself. */
   function applyLanguage() {
+    collectionPanel?.relabel();
     if (paramsDraft) validateChatParams();
     Glossy.i18n.apply(document);
     syncShortcutHints();
@@ -3685,6 +3687,14 @@
     },
   });
   els.demoText.after(cleanupPanel);
+  collectionPanel = Glossy.collection.mount($("collectionPanel"), {
+    submit: (text) => {
+      clearDemo();
+      els.demoText.value = text;
+      showPage("translate");
+      runDemo(text);
+    },
+  });
   els.demoText.addEventListener("keydown", (event) => {
     // Which key confirms is the reader's own setting, and the card they paste
     // into answers to the same one (**Shortcuts → the text you typed**).

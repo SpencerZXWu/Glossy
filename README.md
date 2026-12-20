@@ -35,17 +35,18 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 
 | 下载 | 适用场景 |
 | --- | --- |
-| [EXE 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64-setup.exe) | 推荐个人用户，按向导安装 |
-| [MSI 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_en-US.msi) | 安装脚本或批量部署 |
-| [便携版 ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_portable.zip) | 完整解压后运行 glossy.exe，保留同目录的 WebView2Loader.dll |
+| [EXE 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64-setup.exe) | 推荐个人用户，按向导安装 |
+| [MSI 安装包](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64_en-US.msi) | 安装脚本或批量部署 |
+| [便携版 ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64_portable.zip) | 完整解压后运行 glossy.exe，保留同目录的 WebView2Loader.dll |
 
-当前安装包未签名，Windows 可能提示未知发布者。请核对[校验文件](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/SHA256SUMS.txt)。升级前从系统托盘退出 Glossy。
+当前安装包未签名，Windows 可能提示未知发布者。请核对[校验文件](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/SHA256SUMS.txt)。升级前从系统托盘退出 Glossy。
 
 ## 使用方法
 
 - **划词**。双击单词或拖动选中文字，点击 Glossy 图标。默认忽略不足两个字符的选区。
 - **截图**。按 Ctrl + Alt + Q 框选文字。检查识别结果后选择复制或翻译。如果内容敏感，请先确认已选择离线翻译。
 - **输入**。在「文本翻译」中按 Enter 翻译，Shift + Enter 换行。Ctrl + Alt + C 翻译选区，未选中时翻译剪贴板。
+- **片段收集**。从不同页面复制文字，在「片段收集」主动追加、编辑、排序并预览，准备好后点击「翻译全部」。支持本地整理和最近 20 次撤销，片段退出后清空，单次翻译上限 1800 字符。详见[收集指南](https://spencerzxwu.github.io/Glossy/guide.html#collection)。
 - **设置**。关闭窗口后，Glossy 在系统托盘运行。按 Ctrl + Alt + G 打开设置，可在「快捷键」中修改组合键。
 
 [常见问题](https://spencerzxwu.github.io/Glossy/#faq) · [更新记录](./CHANGELOG.md) · [开发与构建](./docs/DEVELOPMENT.md#开发)
@@ -68,9 +69,11 @@ Glossy is a free, open-source translation tool for Windows 11 x64. Select text a
 
 ### Download
 
-[EXE installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64-setup.exe) · [MSI installer](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_en-US.msi) · [Portable ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/Glossy_3.5.1_x64_portable.zip) · [SHA-256 checksums](https://github.com/SpencerZXWu/Glossy/releases/download/v3.5.1/SHA256SUMS.txt)
+[EXE installer](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64-setup.exe) · [MSI installer](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64_en-US.msi) · [Portable ZIP](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/Glossy_4.0.0_x64_portable.zip) · [SHA-256 checksums](https://github.com/SpencerZXWu/Glossy/releases/download/v4.0.0/SHA256SUMS.txt)
 
 WebView2 is required. Exit Glossy from the tray before upgrading. For the portable version, extract the entire ZIP and keep WebView2Loader.dll next to glossy.exe. Press Ctrl + Alt + G to open Settings or Ctrl + Alt + C to translate the selection or clipboard.
+
+Collect passages from different pages in the new workspace, reorder and organize them locally, then choose Translate all. Collection stays in memory until exit, with up to 20 undo steps and the existing 1,800-character translation limit.
 
 [Development and build instructions](./docs/DEVELOPMENT.md#development) · [Privacy](./PRIVACY.md#en) · [Support Glossy](https://afdian.com/a/Glossy)
 

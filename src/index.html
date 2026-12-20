@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="styles/tokens.css" />
     <link rel="stylesheet" href="styles/app.css" />
     <link rel="stylesheet" href="styles/cleanup.css" />
+    <link rel="stylesheet" href="styles/collection.css" />
     <link rel="stylesheet" href="styles/motion.css" />
     <link rel="stylesheet" href="styles/select.css" />
     <script src="js/theme.js"></script>
@@ -33,6 +34,10 @@
         <button type="button" class="nav-item" data-page="translate" aria-current="page">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9M8.5 5v2c0 3.4-2 6.2-5 7.8" /><path d="M6 9.6c1.5 2.6 4 4.2 7 5" /><path d="M13 20l3.6-9 3.6 9M14.4 17.4h4.4" /></svg>
           <span data-i18n="nav.translate">Translate text</span>
+        </button>
+        <button type="button" class="nav-item" data-page="collection">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="7" y="3" width="14" height="16" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M10 8h8M10 12h8"/></svg>
+          <span data-i18n="nav.collection">Collect passages</span>
         </button>
         <button type="button" class="nav-item" data-page="ocr">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5V5h3.5M20 8.5V5h-3.5M4 15.5V19h3.5M20 15.5V19h-3.5" /><path d="M7.5 12h9" /></svg>
@@ -713,6 +718,9 @@
 
           </section>
         </section>
+        <section class="page" id="page-collection" hidden>
+          <section class="panel" id="collectionPanel"></section>
+        </section>
         <section class="page" id="page-vocabulary" hidden>
           <section class="panel">
             <h2 data-i18n="panel.vocabulary">Wordbook</h2>
@@ -1127,6 +1135,7 @@
     <script src="js/keycombo.js"></script>
     <script src="js/motion.js"></script>
     <script src="js/text-cleanup.js"></script>
+    <script src="js/collection.js"></script>
     <script src="js/render.js"></script>
     <script src="js/history-panel.js"></script>
     <script src="js/shortcut-panel.js"></script>

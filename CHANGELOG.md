@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [4.0.0] 锆 Zirconium - 2026-12-20
+
+- 工作区新增“片段收集”，支持手动追加输入或剪贴板文字、编辑、排序、移除、清空与最近 20 次撤销。
+- 按当前顺序以空行合并原文，提供全文预览并复用本地文本整理，点击“翻译全部”后才提交给当前服务。
+- 保留离线保护，拦截未追加输入与超过单次 1800 字符的提交，不自动拆分请求。
+- 片段仅在应用运行期间保留，不增加剪贴板持续监听或磁盘草稿。
+- 大版本名称更新为锆 Zirconium，原子背景沿用对应元素配置。
+
 ## [3.5.1] 钇 Yttrium - 2026-12-20
 
 - 生词本新增 JSON 导出和导入，使用系统文件对话框选择位置，完整保留译文、音标、释义、例句及收藏时间。
