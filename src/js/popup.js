@@ -560,6 +560,7 @@
     Glossy.render.result(content, result, {
       showOriginal: preferences.showOriginal,
       onRefresh: () => run(text, canOverwrite, true),
+      onRead: () => Glossy.invoke("reading_open", { result }).catch((error) => { content.setAttribute("title", Glossy.errorMessage(error)); }),
       compact: preferences.compactPopup === true,
       overwrite: canOverwrite,
       pending: true,
@@ -616,6 +617,7 @@
     Glossy.render.result(content, result, {
       showOriginal: preferences.showOriginal,
       onRefresh: () => run(text, canOverwrite, true),
+      onRead: () => Glossy.invoke("reading_open", { result }).catch((error) => { content.setAttribute("title", Glossy.errorMessage(error)); }),
       compact: preferences.compactPopup === true,
       overwrite: canOverwrite,
       confirmKey: preferences.confirmKey,

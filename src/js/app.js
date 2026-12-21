@@ -2664,6 +2664,7 @@
       onHistory: Number(els.historyLimit.value) > 0 ? stepDemoHistory : null,
       onChooseService: openServicePicker,
       onRefresh: () => runDemo(demoValue, true),
+      onRead: () => Glossy.invoke("reading_open", { result: demoResult }).catch((error) => showToast(Glossy.errorMessage(error))),
       onUpdate: () => els.updatePage.click(),
     });
     syncDemoHistory();

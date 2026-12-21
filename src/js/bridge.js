@@ -353,6 +353,11 @@
       case "vocabulary_export":
       case "vocabulary_import":
         return null;
+      case "reading_open":
+      case "reading_pin":
+        return null;
+      case "reading_result":
+        return null;
       case "vocabulary_list":
         return previewVocabulary.map((entry) => ({ ...entry }));
       case "vocabulary_toggle":
@@ -380,7 +385,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "4.0.0";
+        return "4.1.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;

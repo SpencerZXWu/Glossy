@@ -16,6 +16,7 @@ mod ocr;
 pub mod offline;
 pub mod platform;
 mod popup;
+mod reading;
 mod selection;
 mod settings;
 mod state;
@@ -984,7 +985,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } if window.label() == POPUP_LABEL => {
+            WindowEvent::CloseRequested { api, .. }
+                if window.label() == POPUP_LABEL || window.label() == "reader" =>
+            {
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -1071,6 +1074,9 @@ pub fn run() {
             history_remove,
             history_neighbors,
             history_reopen,
+            reading::reading_open,
+            reading::reading_result,
+            reading::reading_pin,
             vocabulary_list,
             vocabulary_export,
             vocabulary_import,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Glossy",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "identifier": "com.glossy.translator",
   "build": {
     "frontendDist": "../src"
@@ -135,6 +135,19 @@
         "focus": false,
         "shadow": false,
         "center": false
+      },
+      {
+        "label": "reader",
+        "title": "Glossy · 阅读",
+        "url": "reader.html",
+        "width": 880,
+        "height": 650,
+        "minWidth": 400,
+        "minHeight": 320,
+        "visible": false,
+        "resizable": true,
+        "center": true,
+        "alwaysOnTop": true
       }
     ],
     "security": {
@@ -143,7 +156,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "resources": {
       "resources/WebView2Loader.dll": "",
       "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"

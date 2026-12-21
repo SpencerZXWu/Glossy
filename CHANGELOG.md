@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [4.1.0] 锆 Zirconium - 2026-12-21
+
+- 阅读窗口增加上一条、下一条及位置提示，浏览本机历史时保留当前视图，边界禁用按钮，不重新请求翻译。
+
+- 译文底部新增独立阅读窗口入口，默认置顶，可关闭置顶，支持调整窗口大小。
+- 阅读窗口支持原文、译文、已有分段对照三种视图，切换视图不重新请求翻译或词典。
+- 分段内容未完整覆盖当前原文和译文时回退到全文对照，不强行按行配对。
+- 打开另一条结果会更新同一个阅读窗口，关闭时隐藏，退出应用后清空内存中的结果。
+
 ## [4.0.0] 锆 Zirconium - 2026-12-20
 
 - 工作区新增“片段收集”，支持手动追加输入或剪贴板文字、编辑、排序、移除、清空与最近 20 次撤销。

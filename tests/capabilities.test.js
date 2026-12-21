@@ -78,7 +78,7 @@ function listensForEvents(entry) {
 test("the configuration still describes the windows these tests read", () => {
   assert.deepEqual(
     WINDOWS.map((entry) => entry.label).sort(),
-    ["main", "notice", "ocr", "popup", "subtitle", "subtitle-area", "subtitle-edit"],
+    ["main", "notice", "ocr", "popup", "reader", "subtitle", "subtitle-area", "subtitle-edit"],
   );
 });
 
@@ -86,7 +86,7 @@ test("every page that listens for an event does so from a covered window", () =>
   const listeners = WINDOWS.filter(listensForEvents);
   assert.deepEqual(
     listeners.map((entry) => entry.label).sort(),
-    ["main", "notice", "ocr", "popup", "subtitle", "subtitle-edit"],
+    ["main", "notice", "ocr", "popup", "reader", "subtitle", "subtitle-edit"],
   );
 
   const denied = listeners.filter((entry) => !covered(entry.label)).map((entry) => entry.label);

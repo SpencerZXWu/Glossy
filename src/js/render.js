@@ -193,6 +193,11 @@
       refresh.addEventListener("click", opts.onRefresh);
       row.appendChild(refresh);
     }
+    if (typeof opts.onRead === "function") {
+      const read = node("button", "history-step reading-open", "▤");
+      read.type = "button"; name(read, "reading.open");
+      read.addEventListener("click", opts.onRead); row.appendChild(read);
+    }
     const steps = historyNav(opts);
     if (steps) row.appendChild(steps);
     row.appendChild(brand());

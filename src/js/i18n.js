@@ -11,6 +11,19 @@
  */
 (function (Glossy) {
   const ENGLISH = {
+    "reading.previous": "← Previous",
+    "reading.next": "Next →",
+    "reading.history": "Reading history",
+    "reading.position": "{0} / {1}",
+    "reading.open": "Open reading window",
+    "reading.title": "Reading",
+    "reading.source": "Original",
+    "reading.translation": "Translation",
+    "reading.compare": "Compare",
+    "reading.pin": "Keep on top",
+    "reading.empty": "Open a translated result using its reading button.",
+    "reading.fallback": "Reliable paragraph alignment is unavailable. Showing the complete texts.",
+    "reading.windowHint": "Browse saved translations with Previous and Next. Switching views reuses each result. Opening another result updates this window.",
     "nav.collection": "Collect passages",
     "collection.title": "Collect passages",
     "collection.hint": "Copy text from different pages, then paste and append it here. Edit and reorder passages, review the combined text and translate when ready.",
@@ -700,6 +713,19 @@
   };
 
   const CHINESE = {
+    "reading.previous": "← 上一条",
+    "reading.next": "下一条 →",
+    "reading.history": "阅读历史",
+    "reading.position": "第 {0} / {1} 条",
+    "reading.open": "在阅读窗口中打开",
+    "reading.title": "阅读窗口",
+    "reading.source": "原文",
+    "reading.translation": "译文",
+    "reading.compare": "对照",
+    "reading.pin": "保持置顶",
+    "reading.empty": "翻译完成后，点击译文底部的阅读按钮打开。",
+    "reading.fallback": "暂无可靠的分段对照，已显示完整原文和译文。",
+    "reading.windowHint": "上一条、下一条浏览本机历史，切换视图复用已有译文。打开另一条结果时会更新此窗口。",
     "nav.collection": "片段收集",
     "collection.title": "片段收集",
     "collection.hint": "从不同页面复制文字后，在这里粘贴并追加。可编辑、排序，再检查合并后的全文，准备好后统一翻译。",
