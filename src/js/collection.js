@@ -138,6 +138,7 @@
       update();
     }
     render();
+    Glossy.captureSession.mount(target, { append: (text) => model.add(text), update: render });
     return { relabel: render };
   }
   Glossy.collection = { createModel, count, limit: LIMIT, mount };

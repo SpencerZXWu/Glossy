@@ -3,6 +3,7 @@
 
 mod autostart;
 mod classify;
+mod collection_capture;
 mod context;
 mod developer;
 mod document;
@@ -1074,6 +1075,10 @@ pub fn run() {
             history_remove,
             history_neighbors,
             history_reopen,
+            collection_capture::capture_start,
+            collection_capture::capture_pause,
+            collection_capture::capture_stop,
+            collection_capture::capture_poll,
             reading::reading_open,
             reading::reading_result,
             reading::reading_pin,

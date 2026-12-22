@@ -4,6 +4,8 @@
 
 ## English
 
+Timed copy collection is off by default. When explicitly enabled for 1, 5 or 15 minutes, Glossy samples clipboard text from other applications and appends accepted copies to the local collection. Pausing does not extend the deadline. Text stays in memory and is not automatically translated or uploaded. Unknown sources and internal copies are skipped.
+
 Collected passages and their undo history stay in process memory until the app exits. Appending, reordering and organizing passages do not submit them for translation. Translate all submits the combined text to the selected service.
 
 Glossy keeps up to 64 translation entries in memory. Successful results can be reused for two minutes. Expired entries may remain until replaced or the app exits. Deleting a history item, clearing history or changing its limit clears this cache. History and vocabulary are stored separately.
@@ -54,6 +56,8 @@ The services above receive what they are sent under their own privacy policies.
 <a id="zh-cn"></a>
 
 ## 中文
+
+限时复制收集默认关闭。主动开启 1、5 或 15 分钟会话后，Glossy 检查其他应用的剪贴板文字，将通过来源过滤的内容追加到本地片段列表。暂停不延长截止时间，内容仅存于内存，不自动翻译或上传。来源不确定及应用内部复制会跳过。
 
 片段收集内容与撤销记录仅在应用运行期间保留于内存，退出后清空。追加、排序和整理不会提交翻译，点击“翻译全部”才将合并文本提交给所选服务。
 

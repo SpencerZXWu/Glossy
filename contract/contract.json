@@ -51,7 +51,11 @@
   ],
   "ipcCommands": [
     "app_version",
+    "capture_pause",
+    "capture_poll",
+    "capture_start",
     "capture_status",
+    "capture_stop",
     "check_for_update",
     "cloud_choices",
     "cloud_status",

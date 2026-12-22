@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [4.2.0] 锆 Zirconium - 2026-12-22
+
+- “翻译全部”使用随配色变化的强调色主按钮，并修正首次打开的状态提示语言。
+- 片段收集新增手动开启的 1、5、15 分钟复制收集会话，支持暂停、继续和结束，暂停期间计时继续。
+- 后台按剪贴板序列号检测变化，过滤应用自身写入、划词取词临时复制、文件和无文字图片，来源不确定时跳过。
+- 收集内容只追加到本地片段列表，不自动翻译。限时到期或待接收缓冲区满时结束会话，已接收内容保留。
+- 收集期间侧栏显示强调色标记。会话不持久化，退出后不会自动恢复。
+
 ## [4.1.0] 锆 Zirconium - 2026-12-21
 
 - 阅读窗口增加上一条、下一条及位置提示，浏览本机历史时保留当前视图，边界禁用按钮，不重新请求翻译。

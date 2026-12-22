@@ -31,6 +31,43 @@ fn is_handle_format(format: u32) -> bool {
 }
 
 const MAX_TEXT_BYTES: usize = 1 << 21;
+static CAPTURE_BUSY: AtomicU32 = AtomicU32::new(0);
+static INTERNAL_SEQUENCE: AtomicU32 = AtomicU32::new(0);
+
+pub fn collection_sample(after: u32) -> (u32, Option<String>) {
+    use windows::Win32::System::DataExchange::GetClipboardOwner;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetAncestor, GetWindowThreadProcessId, GA_ROOTOWNER,
+    };
+    let sequence = sequence_number();
+    if sequence == after
+        || CAPTURE_BUSY.load(Ordering::SeqCst) > 0
+        || sequence == OWN_SEQUENCE.load(Ordering::Relaxed)
+        || sequence == INTERNAL_SEQUENCE.load(Ordering::SeqCst)
+        || super::desktop::foreground_is_self()
+    {
+        return (sequence, None);
+    }
+    let external = unsafe {
+        GetClipboardOwner().ok().is_some_and(|owner| {
+            let root = GetAncestor(owner, GA_ROOTOWNER);
+            let mut pid = 0;
+            GetWindowThreadProcessId(root, Some(&mut pid));
+            pid != 0 && pid != std::process::id()
+        })
+    };
+    if !external {
+        return (sequence, None);
+    }
+    let text = read_copied_text();
+    if sequence != sequence_number()
+        || CAPTURE_BUSY.load(Ordering::SeqCst) > 0
+        || sequence == INTERNAL_SEQUENCE.load(Ordering::SeqCst)
+    {
+        return (sequence, None);
+    }
+    (sequence, text.filter(|text| !text.trim().is_empty()))
+}
 
 /// `CF_HDROP`, the list of files a copy in the file explorer publishes.
 const CF_HDROP: u32 = 15;
@@ -164,7 +201,7 @@ pub fn write_text(text: &str) -> bool {
     }
 }
 
-fn sequence_number() -> u32 {
+pub fn sequence_number() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
@@ -376,6 +413,15 @@ impl Drop for Pending {
 /// once the selection has been read out of it; the caller owns that restore and
 /// decides when it happens.
 pub fn capture_selection(restore: bool) -> (Capture, Option<Pending>) {
+    struct CollectionGuard;
+    impl Drop for CollectionGuard {
+        fn drop(&mut self) {
+            INTERNAL_SEQUENCE.store(sequence_number(), Ordering::SeqCst);
+            CAPTURE_BUSY.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    CAPTURE_BUSY.fetch_add(1, Ordering::SeqCst);
+    let _collection_guard = CollectionGuard;
     let snapshot = if restore {
         Snapshot::of_clipboard()
     } else {

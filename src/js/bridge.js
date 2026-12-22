@@ -353,6 +353,12 @@
       case "vocabulary_export":
       case "vocabulary_import":
         return null;
+      case "capture_start":
+      case "capture_pause":
+      case "capture_stop":
+        return null;
+      case "capture_poll":
+        return {active:false,paused:false,remaining:0,reason:"idle",texts:[]};
       case "reading_open":
       case "reading_pin":
         return null;
@@ -385,7 +391,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "4.1.0";
+        return "4.2.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
