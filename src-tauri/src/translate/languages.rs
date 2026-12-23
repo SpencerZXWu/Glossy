@@ -55,11 +55,19 @@ pub fn served(service: Service) -> &'static [&'static str] {
             "en", "zh-CN", "ja", "ko", "fr", "de", "es", "pt", "it", "ru",
         ],
         Service::CloudCaiyun => &["en", "zh-CN", "zh-TW", "ja", "ko"],
-        Service::ApiOpenAi
+        Service::ApiDeepl
+        | Service::ApiMicrosoft
+        | Service::ApiDeepseek
+        | Service::ApiQwen
+        | Service::ApiZhipu
+        | Service::ApiMoonshot
+        | Service::ApiSiliconflow
+        | Service::ApiOpenAi
         | Service::CloudLlm
         | Service::CloudDeepSeek
         | Service::CloudMicrosoft
         | Service::CloudNiuTrans => &ALL,
+        Service::ApiCaiyun => &["en", "zh-CN", "ja"],
         Service::Offline => &OFFLINE,
     }
 }

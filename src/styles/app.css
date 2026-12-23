@@ -3261,3 +3261,5 @@ input:focus-visible {
 #demoService{height:32px;min-height:32px;padding:0 29px;font-size:12px;line-height:1.4;display:flex;align-items:center;text-align:center;text-align-last:center}
 #demoService>button{height:100%;display:flex;align-items:center;justify-content:center}
 #demoService selectedcontent{min-width:0;text-align:center}
+
+.api-provider{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.api-provider summary{cursor:pointer;font-weight:600;color:var(--accent)}.api-provider .provider-console{margin:12px 0}.order-row.order-moved{outline:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}

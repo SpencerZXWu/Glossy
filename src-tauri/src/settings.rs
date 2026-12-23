@@ -75,6 +75,22 @@ pub enum Service {
     ApiBaidu,
     #[serde(rename = "api-openai")]
     ApiOpenAi,
+    #[serde(rename = "api-deepseek")]
+    ApiDeepseek,
+    #[serde(rename = "api-qwen")]
+    ApiQwen,
+    #[serde(rename = "api-zhipu")]
+    ApiZhipu,
+    #[serde(rename = "api-moonshot")]
+    ApiMoonshot,
+    #[serde(rename = "api-siliconflow")]
+    ApiSiliconflow,
+    #[serde(rename = "api-deepl")]
+    ApiDeepl,
+    #[serde(rename = "api-microsoft")]
+    ApiMicrosoft,
+    #[serde(rename = "api-caiyun")]
+    ApiCaiyun,
     /// The models on this machine, which translate Chinese and English and
     /// nothing else.
     Offline,
@@ -88,7 +104,7 @@ impl Service {
     /// credentials of the reader's own are in it as well: what keeps them off
     /// the dropdown until they are filled in is the window and
     /// [`Settings::sanitized`], not this list.
-    pub const ALL: [Service; 14] = [
+    pub const ALL: [Service; 22] = [
         Service::CloudBaidu,
         Service::CloudYoudao,
         Service::CloudTencent,
@@ -102,6 +118,14 @@ impl Service {
         Service::Google,
         Service::ApiBaidu,
         Service::ApiOpenAi,
+        Service::ApiDeepseek,
+        Service::ApiQwen,
+        Service::ApiZhipu,
+        Service::ApiMoonshot,
+        Service::ApiSiliconflow,
+        Service::ApiDeepl,
+        Service::ApiMicrosoft,
+        Service::ApiCaiyun,
         Service::Offline,
     ];
 
@@ -121,6 +145,14 @@ impl Service {
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
+            Service::ApiDeepseek => "api-deepseek",
+            Service::ApiQwen => "api-qwen",
+            Service::ApiZhipu => "api-zhipu",
+            Service::ApiMoonshot => "api-moonshot",
+            Service::ApiSiliconflow => "api-siliconflow",
+            Service::ApiDeepl => "api-deepl",
+            Service::ApiMicrosoft => "api-microsoft",
+            Service::ApiCaiyun => "api-caiyun",
             Service::Offline => "offline",
         }
     }
@@ -148,6 +180,14 @@ impl Service {
             Service::Google => "google",
             Service::ApiBaidu => "api-baidu",
             Service::ApiOpenAi => "api-openai",
+            Service::ApiDeepseek => "api-deepseek",
+            Service::ApiQwen => "api-qwen",
+            Service::ApiZhipu => "api-zhipu",
+            Service::ApiMoonshot => "api-moonshot",
+            Service::ApiSiliconflow => "api-siliconflow",
+            Service::ApiDeepl => "api-deepl",
+            Service::ApiMicrosoft => "api-microsoft",
+            Service::ApiCaiyun => "api-caiyun",
             Service::Offline => "offline",
         }
     }
@@ -174,7 +214,19 @@ impl Service {
 
     /// Whether the entry only exists once the reader has filled something in.
     pub fn needs_credentials(self) -> bool {
-        matches!(self, Service::ApiBaidu | Service::ApiOpenAi)
+        matches!(
+            self,
+            Service::ApiBaidu
+                | Service::ApiOpenAi
+                | Service::ApiDeepseek
+                | Service::ApiQwen
+                | Service::ApiZhipu
+                | Service::ApiMoonshot
+                | Service::ApiDeepl
+                | Service::ApiMicrosoft
+                | Service::ApiCaiyun
+                | Service::ApiSiliconflow
+        )
     }
 
     /// The entry an id names; the inverse of [`Service::id`].
@@ -674,6 +726,10 @@ pub struct Settings {
     /// The OpenAI compatible endpoint the reader named, on the same terms.
     #[serde(default)]
     pub api_openai: ChatApi,
+    #[serde(default)]
+    pub api_enabled: std::collections::BTreeMap<String, bool>,
+    #[serde(default)]
+    pub api_profiles: std::collections::BTreeMap<String, ChatApi>,
     /// Random identifier of this installation, so the proxy can count the daily
     /// characters of one device. Derived from the machine rather than drawn at
     /// random, so installing the app again does not land on a new allowance.
@@ -800,6 +856,8 @@ impl Default for Settings {
             service: Service::CloudBaidu,
             api_baidu: Credentials::default(),
             api_openai: ChatApi::default(),
+            api_profiles: Default::default(),
+            api_enabled: Default::default(),
             cloud_id: crate::translate::new_install_id(),
             restore_clipboard: true,
             show_original: true,
@@ -865,9 +923,26 @@ impl Settings {
     /// the same rule to its dropdown, so the list and the translation never
     /// disagree.
     pub fn credentials_filled(&self, service: Service) -> bool {
+        if service.needs_credentials() && self.api_enabled.get(service.id()) == Some(&false) {
+            return false;
+        }
         match service {
             Service::ApiBaidu => !self.api_baidu.is_empty(),
             Service::ApiOpenAi => !self.api_openai.is_empty(),
+            Service::ApiDeepseek
+            | Service::ApiQwen
+            | Service::ApiZhipu
+            | Service::ApiMoonshot
+            | Service::ApiDeepl
+            | Service::ApiMicrosoft
+            | Service::ApiCaiyun
+            | Service::ApiSiliconflow => self.api_profiles.get(service.id()).is_some_and(|api| {
+                !api.api_key.trim().is_empty()
+                    && (matches!(
+                        service,
+                        Service::ApiDeepl | Service::ApiMicrosoft | Service::ApiCaiyun
+                    ) || !api.model.trim().is_empty())
+            }),
             _ => true,
         }
     }
@@ -875,6 +950,9 @@ impl Settings {
     /// The credentials the chosen entry translates with, or nothing when the
     /// choice needs none.
     pub fn api_credentials_for(&self, service: Service) -> Option<ApiCredentials<'_>> {
+        if !self.credentials_filled(service) {
+            return None;
+        }
         match service {
             Service::ApiBaidu if !self.api_baidu.is_empty() => {
                 Some(ApiCredentials::Baidu(&self.api_baidu))
@@ -882,6 +960,18 @@ impl Settings {
             Service::ApiOpenAi if !self.api_openai.is_empty() => {
                 Some(ApiCredentials::Chat(&self.api_openai))
             }
+            Service::ApiDeepseek
+            | Service::ApiQwen
+            | Service::ApiZhipu
+            | Service::ApiMoonshot
+            | Service::ApiDeepl
+            | Service::ApiMicrosoft
+            | Service::ApiCaiyun
+            | Service::ApiSiliconflow => self
+                .api_profiles
+                .get(service.id())
+                .filter(|api| !api.api_key.trim().is_empty())
+                .map(ApiCredentials::Chat),
             _ => None,
         }
     }
@@ -953,6 +1043,11 @@ impl Settings {
         }
         for (field, value) in self.api_openai.fields() {
             fields.push(("openai", field, value));
+        }
+        for api in self.api_profiles.values_mut() {
+            for (field, value) in api.fields() {
+                fields.push(("profile", field, value));
+            }
         }
         fields
     }
@@ -1329,6 +1424,27 @@ impl Settings {
         // the entry is worth offering.
         self.api_baidu = self.api_baidu.trimmed();
         self.api_openai = self.api_openai.trimmed();
+        self.api_profiles = self
+            .api_profiles
+            .into_iter()
+            .filter(|(id, _)| {
+                Service::ALL.iter().any(|service| {
+                    service.id() == id
+                        && matches!(
+                            service,
+                            Service::ApiDeepseek
+                                | Service::ApiQwen
+                                | Service::ApiZhipu
+                                | Service::ApiMoonshot
+                                | Service::ApiDeepl
+                                | Service::ApiMicrosoft
+                                | Service::ApiCaiyun
+                                | Service::ApiSiliconflow
+                        )
+                })
+            })
+            .map(|(id, api)| (id, api.trimmed()))
+            .collect();
         // An entry that needs credentials is not offered without them, and a
         // file that names one anyway â€” a hand edit, or a key that belonged to
         // another Windows login â€” reads as the entry that needs nothing. The
@@ -1351,15 +1467,31 @@ impl Settings {
         // that cannot be made is worse than none.
         let baidu = !self.api_baidu.is_empty();
         let chat = !self.api_openai.is_empty();
+        let profiles = &self.api_profiles;
+        let enabled = &self.api_enabled;
         let mut seen: Vec<Service> = Vec::new();
         self.fallback_order.retain(|service| {
             let usable = match service {
                 Service::Offline => true,
                 Service::ApiBaidu => baidu,
                 Service::ApiOpenAi => chat,
+                Service::ApiDeepseek
+                | Service::ApiQwen
+                | Service::ApiZhipu
+                | Service::ApiMoonshot
+                | Service::ApiDeepl
+                | Service::ApiMicrosoft
+                | Service::ApiCaiyun
+                | Service::ApiSiliconflow => profiles.get(service.id()).is_some_and(|api| {
+                    !api.api_key.trim().is_empty()
+                        && (matches!(
+                            service,
+                            Service::ApiDeepl | Service::ApiMicrosoft | Service::ApiCaiyun
+                        ) || !api.model.trim().is_empty())
+                }),
                 _ => true,
             };
-            if !usable || seen.contains(service) {
+            if !usable || enabled.get(service.id()) == Some(&false) || seen.contains(service) {
                 false
             } else {
                 seen.push(*service);
@@ -2009,6 +2141,47 @@ mod tests {
     }
 
     #[test]
+    fn disabled_api_services_keep_keys_but_leave_fallbacks() {
+        let mut settings = Settings::default();
+        settings.api_profiles.insert(
+            "api-deepl".into(),
+            ChatApi {
+                api_key: "fixture-key".into(),
+                ..ChatApi::default()
+            },
+        );
+        assert!(settings.credentials_filled(Service::ApiDeepl));
+        settings.api_enabled.insert("api-deepl".into(), false);
+        settings.fallback_order.push(Service::ApiDeepl);
+        let settings = settings.sanitized();
+        assert!(!settings.credentials_filled(Service::ApiDeepl));
+        assert!(!settings.fallback_order.contains(&Service::ApiDeepl));
+        assert_eq!(settings.api_profiles["api-deepl"].api_key, "fixture-key");
+    }
+
+    #[test]
+    fn profiles_have_isolated_credentials_and_encrypted_storage() {
+        let mut settings = Settings::default();
+        settings.api_profiles.insert(
+            "api-deepseek".into(),
+            ChatApi {
+                api_key: "profile-only-secret".into(),
+                model: "fixture".into(),
+                ..ChatApi::default()
+            },
+        );
+        assert!(settings.credentials_filled(Service::ApiDeepseek));
+        assert!(!settings.credentials_filled(Service::ApiQwen));
+        let stored = serde_json::to_string(&settings.protected_for_storage()).unwrap();
+        assert!(!stored.contains("profile-only-secret"));
+        let restored = Settings::import(&stored).unwrap();
+        assert_eq!(
+            restored.api_profiles["api-deepseek"].api_key,
+            "profile-only-secret"
+        );
+    }
+
+    #[test]
     fn a_one_field_file_is_read_as_the_service_it_names() {
         for service in Service::ALL {
             // The two entries of the reader's own only exist with credentials
@@ -2027,6 +2200,18 @@ mod tests {
                         model: "gpt-4o-mini".to_string(),
                         ..ChatApi::default()
                     },
+                    ..Settings::default()
+                },
+                _ if service.id().starts_with("api-") => Settings {
+                    api_profiles: [(
+                        service.id().to_string(),
+                        ChatApi {
+                            api_key: "fixture-key".into(),
+                            model: "fixture-model".into(),
+                            ..ChatApi::default()
+                        },
+                    )]
+                    .into(),
                     ..Settings::default()
                 },
                 _ => Settings::default(),

@@ -118,7 +118,16 @@
   let settings = { ...MOCK_SETTINGS };
 
   /** The engine each service reports as the one that answered. */
+  const API_PROVIDERS = [["deepl","DeepL","https://api-free.deepl.com/v2"],["microsoft","微软 Translator","https://api.cognitive.microsofttranslator.com"],["caiyun","彩云小译","https://api.interpreter.caiyunai.com/v1/translator"],["deepseek","DeepSeek","https://api.deepseek.com"],["qwen","千问 / Qwen","https://dashscope.aliyuncs.com/compatible-mode/v1"],["zhipu","智谱 / Zhipu","https://open.bigmodel.cn/api/paas/v4"],["moonshot","Moonshot / Kimi","https://api.moonshot.cn/v1"],["siliconflow","硅基流动 / SiliconFlow","https://api.siliconflow.cn/v1"]];
   const SERVICE_ENGINES = {
+    "api-deepl": "api-deepl",
+    "api-microsoft": "api-microsoft",
+    "api-caiyun": "api-caiyun",
+    "api-deepseek": "api-deepseek",
+    "api-qwen": "api-qwen",
+    "api-zhipu": "api-zhipu",
+    "api-moonshot": "api-moonshot",
+    "api-siliconflow": "api-siliconflow",
     "cloud-baidu": "baidu",
     "cloud-youdao": "youdao",
     "cloud-tencent": "tencent",
@@ -359,6 +368,7 @@
         return null;
       case "capture_poll":
         return {active:false,paused:false,remaining:0,reason:"idle",texts:[]};
+      case "open_provider_platform": return null;
       case "reading_open":
       case "reading_pin":
         return null;
@@ -391,7 +401,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "4.2.0";
+        return "4.2.1";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
@@ -760,11 +770,12 @@
       "api-baidu": settings.apiBaidu?.appId?.trim() && settings.apiBaidu.apiKey?.trim(),
       "api-openai": settings.apiOpenai?.model?.trim() && settings.apiOpenai.apiKey?.trim(),
     };
-    return Object.keys(SERVICE_ENGINES).filter(id => manualCloud(id)
+    for(const [id] of API_PROVIDERS){const api=settings.apiProfiles?.["api-"+id];ready["api-"+id]=api?.apiKey?.trim()&&(["deepl","microsoft","caiyun"].includes(id)||api?.model?.trim());}
+    return Object.keys(SERVICE_ENGINES).filter(id => !id.startsWith("api-") || settings.apiEnabled?.[id]!==false).filter(id => manualCloud(id)
       ? cloudChoices.includes(SERVICE_ENGINES[id]) || settings.service === id
       : !(id in ready) || ready[id]);
   }
-  window.Glossy = { live, invoke, listen, readSettings, stripTags, manualCloud, refreshCloudChoices, availableServices, SERVICE_ENGINES };
+  window.Glossy = { API_PROVIDERS, live, invoke, listen, readSettings, stripTags, manualCloud, refreshCloudChoices, availableServices, SERVICE_ENGINES };
   window.Glossy.preview = !live;
   previewSubtitleLine();
   previewSubtitleBoxes();

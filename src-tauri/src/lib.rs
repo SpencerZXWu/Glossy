@@ -644,6 +644,24 @@ fn open_project(sponsor: bool) -> Result<(), String> {
 
 const RELEASES_PAGE: &str = "https://github.com/SpencerZXWu/Glossy/releases/latest";
 
+#[tauri::command]
+fn open_provider_platform(provider: String) -> Result<(), String> {
+    let url = match provider.as_str() {
+        "api-deepl" => "https://www.deepl.com/your-account/keys",
+        "api-microsoft" => "https://portal.azure.com/",
+        "api-caiyun" => "https://platform.caiyunapp.com/",
+        "api-baidu" => "https://fanyi-api.baidu.com/",
+        "api-openai" => "https://platform.openai.com/api-keys",
+        "api-deepseek" => "https://platform.deepseek.com/",
+        "api-qwen" => "https://bailian.console.aliyun.com/",
+        "api-zhipu" => "https://open.bigmodel.cn/",
+        "api-moonshot" => "https://platform.moonshot.cn/",
+        "api-siliconflow" => "https://cloud.siliconflow.cn/",
+        _ => return Err("Unknown provider".into()),
+    };
+    platform::desktop::open_url(url)
+}
+
 /// Opens the releases page in the browser, for a build that cannot update
 /// itself and for anyone who would rather read the notes before installing.
 #[tauri::command]
@@ -1038,6 +1056,7 @@ pub fn run() {
             dev_session,
             dev_stats,
             open_project,
+            open_provider_platform,
             open_releases_page,
             translate_text,
             word_details,

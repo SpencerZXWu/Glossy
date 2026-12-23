@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [4.2.1] 锆 Zirconium - 2026-12-23
+
+- 专门翻译接口新增 DeepL、微软 Translator、彩云小译，支持各自 API 密钥和独立请求格式。
+- 全部自配置增加独立启用开关，关闭保留配置，并从可选服务及备用队列移除。
+- 自备密钥新增 DeepSeek、千问、智谱、Moonshot 和硅基流动，分别保存接口地址、密钥与模型配置，并参与服务选择和备用顺序。
+- 百度、通用兼容 API 及新增服务均使用独立折叠卡片，每家提供官方配置平台入口。新增凭据沿用 Windows 用户级密钥保护。
+- 备用排序加入平滑换位和短暂强调色反馈，保存相同配置时保留列表节点，避免动画被刷新打断。遵守减少动态效果与交互动效开关。
+
 ## [4.2.0] 锆 Zirconium - 2026-12-22
 
 - “翻译全部”使用随配色变化的强调色主按钮，并修正首次打开的状态提示语言。

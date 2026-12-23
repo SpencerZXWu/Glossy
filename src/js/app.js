@@ -1731,9 +1731,18 @@
   /** The services of the dropdown, in the order it offers them. */
   // Both windows offer the same providers, based on configured credentials.
   let offered = [];
+  function readApiEnabled() { return Object.fromEntries([...document.querySelectorAll("[data-api-enabled]")].map(input=>[input.dataset.apiEnabled,input.checked])); }
+  function readProfiles() {
+    return Object.fromEntries(Glossy.API_PROVIDERS.map(([id,,endpoint]) => {
+      const row=document.querySelector('[data-profile="api-'+id+'"]');
+      return ['api-'+id,{...(settings?.apiProfiles?.['api-'+id]||{}),...Object.fromEntries([...row.querySelectorAll('input[data-field]')].map(input=>[input.dataset.field,input.value.trim()||(input.dataset.field==="endpoint"?endpoint:"")]))}];
+    }));
+  }
   function readCredentials() {
     offered = Glossy.availableServices({
       service: pickedService ? els.service.value : settings?.service,
+      apiProfiles: readProfiles(),
+      apiEnabled: readApiEnabled(),
       apiBaidu: { appId: els.apiBaiduAppId.value, apiKey: els.apiBaiduKey.value },
       apiOpenai: { apiKey: els.apiChatKey.value, model: els.apiChatModel.value },
     });
@@ -1792,6 +1801,9 @@
    * that move it up or down.
    */
   function renderFallbackOrder() {
+    const signature=JSON.stringify([els.service.value,fallbackOrder,els.fallbackEnabled.checked,Glossy.i18n.language()]);
+    if(els.fallbackList.dataset.signature===signature)return;
+    els.fallbackList.dataset.signature=signature;
     redrawing(drawFallbackOrder);
   }
 
@@ -1851,11 +1863,18 @@
   function moveFallback(index, step) {
     const target = index + step;
     if (target < 0 || target >= fallbackOrder.length) return;
+    const positions=new Map([...els.fallbackList.querySelectorAll("li[data-service]")].map(row=>[row.dataset.service,row.getBoundingClientRect().top]));
     const next = fallbackOrder.slice();
     const moved = next.splice(index, 1)[0];
     next.splice(target, 0, moved);
     fallbackOrder = next;
     renderFallbackOrder();
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches && !disabledMotion().includes("interaction")){
+      for(const row of els.fallbackList.querySelectorAll("li[data-service]")){const before=positions.get(row.dataset.service),delta=before-row.getBoundingClientRect().top;if(delta)row.animate([{transform:"translateY("+delta+"px)"},{transform:"translateY(0)"}],{duration:360,easing:"cubic-bezier(.2,.8,.2,1)"});}
+    }
+    const row=els.fallbackList.querySelector('[data-service="'+moved+'"]');
+    row?.classList.add("order-moved");
+    setTimeout(()=>row?.classList.remove("order-moved"),700);
     scheduleSave();
   }
 
@@ -2315,6 +2334,14 @@
     // The reader's own credentials come first: whether an entry of theirs is
     // filled in decides whether it is in the dropdown at all, and everything
     // that follows from the list of engines reads that.
+    for(const [id,,endpoint] of Glossy.API_PROVIDERS){
+      const api=next.apiProfiles?.['api-'+id]||{};
+      document.querySelectorAll('[data-profile="api-'+id+'"] input[data-field]').forEach(input=>{
+        if(document.activeElement!==input)input.value=api[input.dataset.field]||(input.dataset.field==='endpoint'?endpoint:'');
+      });
+    }
+    const ready = Glossy.availableServices({...next, apiEnabled:{}});
+    document.querySelectorAll("[data-api-enabled]").forEach(input=>{input.checked=next.apiEnabled?.[input.dataset.apiEnabled] ?? ready.includes(input.dataset.apiEnabled);});
     const api = next.apiBaidu || {};
     const chat = next.apiOpenai || {};
     els.apiBaiduAppId.value = api.appId || "";
@@ -2440,6 +2467,8 @@
       uiLang: els.uiLang.value,
       // The credentials of the two entries of the reader's own, as the fields on
       // the service page hold them. The backend protects what it writes.
+      apiProfiles: readProfiles(),
+      apiEnabled: readApiEnabled(),
       apiBaidu: {
         appId: els.apiBaiduAppId.value.trim(),
         apiKey: els.apiBaiduKey.value.trim(),
@@ -2951,6 +2980,9 @@
     els.apiChatKey,
     els.apiChatModel,
   ].forEach((field) => field.addEventListener("input", () => setCredentials()));
+  document.querySelectorAll("[data-api-enabled]").forEach(input=>input.addEventListener("change",()=>setCredentials()));
+  document.querySelectorAll('[data-profile] input').forEach(input=>input.addEventListener("input",()=>setCredentials()));
+  document.querySelectorAll('.provider-console').forEach(button=>button.addEventListener("click",()=>Glossy.invoke("open_provider_platform",{provider:button.dataset.provider}).catch(error=>showToast(Glossy.errorMessage(error)))));
   // Keep incomplete JSON on screen without changing live requests.
   let paramsDraft = false;
   function validateChatParams() {

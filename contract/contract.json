@@ -3,7 +3,9 @@
   "settingsKeys": [
     "accent",
     "apiBaidu",
+    "apiEnabled",
     "apiOpenai",
+    "apiProfiles",
     "autoCloseSecs",
     "autostart",
     "checkUpdates",
@@ -99,6 +101,7 @@
     "offline_model_remove",
     "offline_model_status",
     "open_project",
+    "open_provider_platform",
     "open_releases_page",
     "open_settings",
     "pick_app",

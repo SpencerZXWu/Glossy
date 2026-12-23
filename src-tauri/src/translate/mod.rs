@@ -2,6 +2,7 @@
 
 mod api_baidu;
 mod api_chat;
+mod api_special;
 mod cache;
 mod cloud;
 mod dictionary;
@@ -818,7 +819,16 @@ async fn call_service(
         // The two entries of the reader's own: the request goes straight from
         // this machine to the service their account is with, and Glossy's relay
         // is not in the path at all.
-        Service::ApiBaidu | Service::ApiOpenAi => match settings.api_credentials_for(service) {
+        Service::ApiBaidu
+        | Service::ApiOpenAi
+        | Service::ApiDeepseek
+        | Service::ApiQwen
+        | Service::ApiZhipu
+        | Service::ApiMoonshot
+        | Service::ApiDeepl
+        | Service::ApiMicrosoft
+        | Service::ApiCaiyun
+        | Service::ApiSiliconflow => match settings.api_credentials_for(service) {
             Some(ApiCredentials::Baidu(credentials)) => {
                 api_baidu::translate(
                     client,
@@ -832,7 +842,19 @@ async fn call_service(
                 .await
             }
             Some(ApiCredentials::Chat(api)) => {
-                api_chat::translate(client, api, text, source, target, kind).await
+                if matches!(
+                    service,
+                    Service::ApiDeepl | Service::ApiMicrosoft | Service::ApiCaiyun
+                ) {
+                    return api_special::translate(
+                        client, service, api, text, source, target, kind,
+                    )
+                    .await;
+                }
+                let mut result =
+                    api_chat::translate(client, api, text, source, target, kind).await?;
+                result.provider = service.provider().into();
+                Ok(result)
             }
             // `sanitized` keeps the choice off a channel that has nothing
             // behind it, so this is a file that was edited while the app was
