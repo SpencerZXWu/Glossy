@@ -10,6 +10,7 @@ mod document;
 mod docx;
 mod history;
 mod lang;
+mod local_api;
 mod log;
 mod morphology;
 mod notice;
@@ -986,6 +987,8 @@ pub fn run() {
                 notice::show(&handle);
             }
 
+            local_api::start(&handle, &state);
+
             // A login item that points at a build the user since moved or
             // renamed would silently stop working; rewrite it while it is on.
             if state.settings().autostart {
@@ -1041,6 +1044,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            local_api::local_api_status,
+            local_api::local_api_configure,
+            local_api::local_api_copy_token,
             save_settings,
             surface::surface_info,
             surface::set_window_theme,
@@ -1117,6 +1123,8 @@ pub fn run() {
             notice_text,
             notice_announce,
             ocr::ocr_cancel,
+            ocr::ocr_preview,
+            ocr::ocr_ready,
             ocr::ocr_model_download,
             ocr::ocr_model_remove,
             ocr::ocr_model_status,

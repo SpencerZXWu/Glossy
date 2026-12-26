@@ -91,7 +91,7 @@ impl Shot {
         rgba
     }
 
-    fn encode(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn encode(&self) -> Result<Vec<u8>, String> {
         let mut out = Vec::new();
         let mut encoder = png::Encoder::new(&mut out, self.width, self.height);
         encoder.set_color(png::ColorType::Rgba);
@@ -267,6 +267,14 @@ mod tests {
         // integers after the magic number and the chunk length and name.
         assert_eq!(&bytes[16..20], &16u32.to_be_bytes());
         assert_eq!(&bytes[20..24], &8u32.to_be_bytes());
+    }
+
+    #[test]
+    fn frozen_preview_keeps_full_monitor_width_above_the_ocr_upload_limit() {
+        let full = shot(MAX_SIDE + 100, 16);
+        let bytes = full.encode().unwrap();
+        assert_eq!(&bytes[16..20], &(MAX_SIDE + 100).to_be_bytes());
+        assert_eq!(&bytes[20..24], &16u32.to_be_bytes());
     }
 
     #[test]

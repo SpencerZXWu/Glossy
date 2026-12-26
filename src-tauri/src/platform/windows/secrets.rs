@@ -21,6 +21,18 @@ const PREFIX: &str = "dpapi:";
 /// What someone reading the raw blob in another login sees instead of the key.
 const DESCRIPTION: &str = "Glossy credential";
 
+/// Independent unpredictable bearer token for the optional loopback interface.
+pub fn random_token() -> Result<String, String> {
+    use windows::Win32::Security::Cryptography::{
+        BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+    };
+    let mut bytes = [0u8; 32];
+    unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }
+        .ok()
+        .map_err(|e| e.to_string())?;
+    Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes))
+}
+
 /// Whether `stored` was written by [`protect`].
 pub fn is_protected(stored: &str) -> bool {
     stored.starts_with(PREFIX)

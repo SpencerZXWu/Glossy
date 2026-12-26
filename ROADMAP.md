@@ -1,4 +1,8 @@
-# Glossy 2.4.1 roadmap
+# Glossy roadmap
+
+当前优先任务：基于正式发布的 4.2.1，完成 4.2.2 的 issue #2（本机调用接口）与 #3（截图静止画面）。其他开发顺延，本修正版不包含会员、激活或术语库草稿。详见 [CHANGELOG.md](CHANGELOG.md) 与[本机接口指南](docs/LOCAL-API.md)。
+
+## Historical roadmap
 
 Current as of 2026-12-14. See [PLAN.md](PLAN.md) for deployment and desktop acceptance, and [CHANGELOG.md](CHANGELOG.md) for releases since 2.0. The historical roadmap below ends at 2.0.0.
 

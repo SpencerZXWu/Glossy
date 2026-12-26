@@ -963,6 +963,7 @@
   Glossy.errorMessage = function (error) {
     const message = typeof error === "string" ? error : error && error.message;
     if (typeof message !== "string") return Glossy.i18n.t("render.failed");
+    if (message.startsWith("The configured personal AI service")) return Glossy.i18n.t("localApi.serviceMissing");
     if (message === "Nothing was selected.") return Glossy.i18n.t("render.noSelection");
     if (message.startsWith("No text was found")) return Glossy.i18n.t("render.noText");
     if (message.startsWith("The offline translation pack is not downloaded")) return Glossy.i18n.t("render.offlineMissing");

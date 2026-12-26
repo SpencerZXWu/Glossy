@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [4.2.2] 锆 Zirconium - 2026-12-24
+
+- #3：截图框选显示快捷键触发时捕获的完整静态画面，解码完成后才显示框选层；取消后释放画面，过期回调不会重新显示旧截图。
+- #3：框选层不再主动抢走前台焦点，减少悬浮内容消失和全屏应用最小化。独占全屏和受保护画面仍需实际应用验证。
+- #2：新增默认关闭的本机调用接口，在常规设置开启后，可向 `127.0.0.1:60828/translate` 提交文字并在 Glossy 弹窗查看译文。
+- 本机接口要求独立访问令牌，只支持离线或已启用的自备 AI 服务；不使用公共云端额度、不自动回退、不查在线词典，也不通过 HTTP 返回译文。加入请求字数、频率及来源限制。
+- 本修正版基于正式发布的 4.2.1，仅包含上述 issue 及相关设置和说明；5 系列开发另行继续。
+
 ## [4.2.1] 锆 Zirconium - 2026-12-23
 
 - 专门翻译接口新增 DeepL、微软 Translator、彩云小译，支持各自 API 密钥和独立请求格式。

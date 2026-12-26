@@ -11,6 +11,19 @@
  */
 (function (Glossy) {
   const ENGLISH = {
+    "localApi.title": "Local integration",
+    "localApi.enable": "Enable local interface",
+    "localApi.service": "Translation service for local calls",
+    "localApi.copy": "Copy access token",
+    "localApi.save": "Apply",
+    "localApi.hint": "For desktop automation. Off by default; accepts authenticated requests on this computer only. Uses Offline or your enabled AI API, without public cloud credits or automatic fallback. Translations appear in Glossy and are not returned over HTTP. Use your provider account according to its terms.",
+    "localApi.listening": "Listening on this computer · POST /translate",
+    "localApi.notListening": "Interface is enabled but not listening. Check port 60828 and apply again.",
+    "localApi.disabled": "Local interface is off.",
+    "localApi.copied": "Access token copied. Keep it private.",
+    "localApi.failed": "Could not update local interface settings. Check your personal AI configuration and try again.",
+    "localApi.portInUse": "Port 60828 is in use. Close the program using it and apply again.",
+    "localApi.serviceMissing": "The configured personal AI service is unavailable. Choose Offline or reconfigure it in Local integration.",
     "api.deeplHint": "Use a DeepL API key. Free uses api-free.deepl.com/v2; Pro uses api.deepl.com/v2.",
     "api.microsoftHint": "Use your Translator subscription key and, for regional resources, the matching resource region.",
     "api.caiyunHint": "Use your application token. Supported directions must include Simplified Chinese.",
@@ -753,6 +766,19 @@
   };
 
   const CHINESE = {
+    "localApi.title": "本机调用接口",
+    "localApi.enable": "开启本机接口",
+    "localApi.service": "本机调用使用的翻译服务",
+    "localApi.copy": "复制访问令牌",
+    "localApi.save": "应用设置",
+    "localApi.hint": "供桌面自动化工具使用，默认关闭，仅接收这台电脑上的认证请求。使用离线翻译或已启用的自备 AI，不使用公共云端额度，也不自动切换其他服务。译文只显示在 Glossy 中，不通过 HTTP 返回。自备服务按所属账号的条款使用。",
+    "localApi.listening": "正在本机监听 · POST /translate",
+    "localApi.notListening": "接口已启用但未监听，请检查 60828 端口后重新应用设置。",
+    "localApi.disabled": "本机接口已关闭。",
+    "localApi.copied": "访问令牌已复制，请妥善保管。",
+    "localApi.failed": "无法更新本机接口设置，请检查自备 AI 配置后重试。",
+    "localApi.portInUse": "60828 端口已被占用，请关闭占用程序后重新应用设置。",
+    "localApi.serviceMissing": "本机调用配置的自备 AI 暂不可用，请改用离线翻译，或在本机调用接口中重新配置。",
     "api.deeplHint": "请使用 DeepL API 密钥。Free 地址为 api-free.deepl.com/v2，Pro 地址为 api.deepl.com/v2。",
     "api.microsoftHint": "填写 Translator 资源密钥；区域资源需要填写对应区域，可从 Azure 资源页面查看。",
     "api.caiyunHint": "填写应用 Token，支持的翻译方向需包含简体中文。",

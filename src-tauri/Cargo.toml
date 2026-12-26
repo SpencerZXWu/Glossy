@@ -1,6 +1,6 @@
 [package]
 name = "glossy"
-version = "4.2.1"
+version = "4.2.2"
 description = "Glossy - a lightweight select-to-translate desktop app"
 authors = ["Glossy"]
 edition = "2021"

@@ -31,6 +31,7 @@
 
   /** Corner the drag started from, or null when the pointer is not down. */
   let start = null;
+  let frameTicket = 0;
   /** True once a rectangle was handed over; the window is on its way out and
       the leftover pointer events of that same click must be ignored. */
   let sent = false;
@@ -130,12 +131,36 @@
   // The message also names what the rectangle is for, which is the one thing
   // that changes about the overlay between the screenshot and the two picks of
   // the subtitle reading.
-  Glossy.listen("glossy://ocr", (event) => {
+  Glossy.listen("glossy://ocr", async (event) => {
     const want = (event && event.payload) || "once";
     hint.setAttribute("data-i18n", HINTS[want] || HINTS.once);
     hint.textContent = Glossy.i18n.t(HINTS[want] || HINTS.once);
     reset();
+    const ticket = ++frameTicket;
+    const image = document.getElementById("frozenFrame");
+    let session;
+    try {
+      const frame = await Glossy.invoke("ocr_preview");
+      if (ticket !== frameTicket) return;
+      session = frame.session;
+      image.src = frame.image;
+      await image.decode();
+      if (ticket !== frameTicket) return;
+      await Glossy.invoke("ocr_ready", { session });
+    } catch (error) {
+      if (ticket === frameTicket) image.removeAttribute("src");
+      if (ticket === frameTicket && session !== undefined) {
+        await Glossy.invoke("ocr_cancel", { session }).catch(() => {});
+      }
+      console.warn("glossy: screenshot could not be displayed", error);
+    }
   }).catch((error) => console.warn("glossy: ocr", error));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    ++frameTicket;
+    document.getElementById("frozenFrame").removeAttribute("src");
+    reset();
+  });
   window.addEventListener("focus", () => {
     if (sent) reset();
   });

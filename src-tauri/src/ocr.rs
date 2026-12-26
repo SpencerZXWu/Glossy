@@ -10,6 +10,8 @@
 //! overlay off the screen again, which is what makes this reliable rather than
 //! a race against the compositor.
 
+use base64::Engine;
+use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -84,6 +86,8 @@ static PICK: Mutex<Pick> = Mutex::new(Pick::Once);
 
 /// The picture the region is cut out of, and how the overlay reports itself.
 struct Frozen {
+    session: u64,
+    preview: String,
     shot: Shot,
     /// Scale factor of the monitor the picture was taken on, so the rectangle
     /// the page reports in CSS pixels can be found in it.
@@ -94,6 +98,13 @@ struct Frozen {
 /// Held between the shortcut and the rectangle, and dropped as soon as one is
 /// known, so a stray second call can never cut the picture twice.
 static FROZEN: Mutex<Option<Frozen>> = Mutex::new(None);
+static PREPARING: AtomicBool = AtomicBool::new(false);
+struct Preparing;
+impl Drop for Preparing {
+    fn drop(&mut self) {
+        PREPARING.store(false, Ordering::SeqCst);
+    }
+}
 
 /// Where the overlay sits while it is up.
 ///
@@ -180,9 +191,16 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
     // taking a picture behind it. This is also the escape hatch when the page
     // inside the overlay did not come up: the shortcut is handled out here, in
     // the process, and does not depend on anything the page does.
-    if window.is_visible().unwrap_or(false) {
+    if window.is_visible().unwrap_or(false) || FROZEN.lock().is_ok_and(|guard| guard.is_some()) {
         return hide(app);
     }
+    if PREPARING.swap(true, Ordering::SeqCst) {
+        hide(app);
+        return;
+    }
+    let _preparing = Preparing;
+    let session = SESSION.fetch_add(1, Ordering::SeqCst) + 1;
+    watch(app, session);
     let (cursor_x, cursor_y) = platform::desktop::cursor_pos();
     let monitors: Vec<(ScreenRect, f64)> = window
         .available_monitors()
@@ -212,8 +230,27 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
         Ok(shot) => shot,
         Err(error) => return fail(app, &error),
     };
+    let preview = match shot.encode() {
+        Ok(bytes) => format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ),
+        Err(error) => return fail(app, &error),
+    };
+    if SESSION.load(Ordering::SeqCst) != session {
+        return;
+    }
     if let Ok(mut guard) = FROZEN.lock() {
-        *guard = Some(Frozen { shot, scale, pick });
+        if SESSION.load(Ordering::SeqCst) != session {
+            return;
+        }
+        *guard = Some(Frozen {
+            session,
+            preview,
+            shot,
+            scale,
+            pick,
+        });
     }
 
     // The overlay covers the screen the cursor is on and nothing else.
@@ -222,14 +259,53 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
         (rect.right - rect.left) as u32,
         (rect.bottom - rect.top) as u32,
     ));
-    let _ = window.show();
-    let _ = window.set_focus();
-    store_bounds(rect);
+    // Reveal only once the webview has decoded the frozen image, without stealing focus.
     // The page keeps its state between screenshots, so it is told that a fresh
     // one has begun and nothing of the last rectangle is left over — and which
     // of the three things this rectangle is for.
     let _ = window.emit("glossy://ocr", pick.name());
-    watch(app, SESSION.fetch_add(1, Ordering::SeqCst) + 1);
+}
+
+#[derive(Serialize)]
+pub struct Preview {
+    session: u64,
+    image: String,
+}
+#[tauri::command]
+pub fn ocr_preview(window: WebviewWindow) -> Result<Preview, String> {
+    if window.label() != OCR_LABEL {
+        return Err("Screenshot access denied.".into());
+    }
+    let guard = FROZEN.lock().map_err(|_| "Screenshot unavailable.")?;
+    let frozen = guard.as_ref().ok_or("Screenshot unavailable.")?;
+    Ok(Preview {
+        session: frozen.session,
+        image: frozen.preview.clone(),
+    })
+}
+#[tauri::command]
+pub fn ocr_ready(window: WebviewWindow, session: u64) -> Result<(), String> {
+    if window.label() != OCR_LABEL {
+        return Err("Screenshot access denied.".into());
+    }
+    let guard = FROZEN.lock().map_err(|_| "Screenshot unavailable.")?;
+    let frozen = guard
+        .as_ref()
+        .filter(|f| f.session == session && SESSION.load(Ordering::SeqCst) == session)
+        .ok_or("Screenshot expired.")?;
+    let (left, top) = frozen.shot.origin;
+    let rect = ScreenRect {
+        left,
+        top,
+        right: left + frozen.shot.width as i32,
+        bottom: top + frozen.shot.height as i32,
+    };
+    if let Ok(handle) = window.hwnd() {
+        platform::desktop::make_non_activating(platform::desktop::Handle(handle.0 as isize));
+    }
+    window.show().map_err(|e| e.to_string())?;
+    store_bounds(rect);
+    Ok(())
 }
 
 /// The way out of the overlay that does not go through the page inside it.
@@ -258,7 +334,7 @@ fn watch(app: &AppHandle, session: u64) {
             match decision {
                 Step::Wait => std::thread::sleep(POLL),
                 Step::Close => {
-                    hide(&app);
+                    hide_session(&app, Some(session));
                     return;
                 }
                 Step::Retire => return,
@@ -293,13 +369,21 @@ fn step(session: u64, current: u64, asked_to_close: bool, timed_out: bool) -> St
 
 /// Puts the overlay away and forgets the picture it was showing.
 pub fn hide(app: &AppHandle) {
+    hide_session(app, None);
+}
+
+fn hide_session(app: &AppHandle, expected: Option<u64>) {
+    // Serialize cancellation with ocr_ready so an old callback cannot hide a
+    // new frame or leave the mouse hook believing a hidden overlay is visible.
+    let mut guard = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
+    if expected.is_some_and(|id| SESSION.load(Ordering::SeqCst) != id) {
+        return;
+    }
     // Whatever watchdog was armed for the screenshot that is ending has nothing
     // left to do, and the one the next screenshot arms starts from here.
     SESSION.fetch_add(1, Ordering::SeqCst);
     clear_bounds();
-    if let Ok(mut guard) = FROZEN.lock() {
-        *guard = None;
-    }
+    *guard = None;
     if let Some(window) = window(app) {
         let _ = window.hide();
     }
@@ -383,8 +467,8 @@ pub fn ocr_start_from_card(app: AppHandle) {
 /// Abandons the screenshot; the Escape key and a click that selects nothing go
 /// through here.
 #[tauri::command]
-pub fn ocr_cancel(app: AppHandle) {
-    hide(&app);
+pub fn ocr_cancel(app: AppHandle, session: Option<u64>) {
+    hide_session(&app, session);
 }
 
 /// Translates the text inside the rectangle the user dragged.

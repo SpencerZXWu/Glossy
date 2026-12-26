@@ -324,6 +324,15 @@
   async function mockInvoke(command, args) {
     const input = args || {};
     switch (command) {
+      case "local_api_status":
+        return { enabled:false,listening:false,service:"offline",address:"127.0.0.1:60828" };
+      case "local_api_configure":
+      case "local_api_copy_token":
+        throw new Error("This interface requires the desktop app.");
+      case "ocr_preview":
+        return {session:1,image:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg=="};
+      case "ocr_ready":
+        return null;
       case "get_settings":
         return { ...settings };
       case "save_settings":
@@ -401,7 +410,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "4.2.1";
+        return "4.2.2";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;

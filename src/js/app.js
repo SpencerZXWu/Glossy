@@ -289,6 +289,7 @@
   const AUTO = "auto";
 
   let settings = null;
+  const localApiPanel = Glossy.localApi.mount($("localApiPanel"));
   let saveTimer = 0;
   /** True while a change was made but not written to the settings file yet. */
   let pending = false;
@@ -2274,6 +2275,7 @@
 
   /** Re-applies the interface language to everything the script writes itself. */
   function applyLanguage() {
+    localApiPanel.relabel();
     collectionPanel?.relabel();
     if (paramsDraft) validateChatParams();
     Glossy.i18n.apply(document);
@@ -2327,6 +2329,7 @@
 
   function drawSettings(next) {
     settings = next;
+    localApiPanel.sync(next);
     // What is on screen now is what is stored, so nothing here is waiting to be
     // written back any more.
     pickedService = false;

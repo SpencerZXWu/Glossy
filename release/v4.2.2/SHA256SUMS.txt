@@ -1,0 +1,3 @@
+c0dcf01c5928eaf072ceb0acf0dbd92d99c6bacab85acb6c9faf9461dcc162bc  Glossy_4.2.2_x64-setup.exe
+fbb65e6843fc6e9ffd30d5a34a713dc0d86005eead56d6136363d46ee4c24265  Glossy_4.2.2_x64_en-US.msi
+1e2d8abc6a95f1ed9bb4f464dd1e032e8e69d1827598f72d7543069c2811d397  Glossy_4.2.2_x64_portable.zip
