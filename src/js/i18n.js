@@ -323,7 +323,7 @@
     "guide.sampleOwn": "The quick brown fox jumps over the lazy dog",
 
     "master.title": "Enable text selection translation",
-    "master.hint": "Select text and click the icon to see its translation.",
+    "master.hint": "Turning this on enables both mouse gestures. The translation shortcut works even when both are off.",
     "option.drag": "Show the icon after dragging to select",
     "option.doubleClick": "Show the icon after double-clicking a word",
     "option.restoreClipboard": "Restore the clipboard after reading a selection",
@@ -610,6 +610,8 @@
     "panel.ocr": "Screenshot translation",
     "ocr.panelHint": "Drag to select text, then copy or translate it. Press Esc or right-click to cancel.",
     "ocr.run": "Take a screenshot",
+    "ocr.auto": "Translate immediately after recognition",
+    "ocr.autoHint": "Online services receive the recognized text without review. Copy screen text is unaffected.",
     "ocr.shortcut": "The shortcut works in every program, without opening this window first.",
 
     "panel.document": "Document translation",
@@ -1139,7 +1141,7 @@
     "guide.sampleOwn": "敏捷的棕色狐狸跳过了那只懒狗",
 
     "master.title": "开启划词翻译",
-    "master.hint": "选中文字后，点击旁边的图标查看译文。",
+    "master.hint": "开启时同时勾选拖动和双击。两项都取消后自动关闭，仍可用快捷键翻译。",
     "option.drag": "拖动选中文字时显示图标",
     "option.doubleClick": "双击选词时显示图标",
     "option.restoreClipboard": "取词后恢复剪贴板内容",
@@ -1445,6 +1447,8 @@
     "panel.ocr": "截图翻译",
     "ocr.panelHint": "拖动框选文字，识别后可复制或翻译。按 Esc 或右键取消。",
     "ocr.run": "截取屏幕",
+    "ocr.auto": "截图识别后直接翻译",
+    "ocr.autoHint": "开启后跳过校对，使用在线翻译时会直接发送识别出的文字。「截图复制」不受影响。",
     "ocr.shortcut": "该快捷键在任何程序中都有效，无须先打开本窗口。",
 
     "panel.document": "文档翻译",

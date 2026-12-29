@@ -485,9 +485,6 @@ fn enclosing_sentence(settings: &Settings, text: &str) -> Option<String> {
 /// as the fallback for "copy first, then press the hotkey".
 fn on_hotkey(app: &AppHandle, state: &AppState) {
     let settings = state.settings();
-    if !settings.enabled {
-        return;
-    }
     // The hotkey is pressed inside another program, so there is nothing to do
     // when one of our own windows is in front or the program is ignored.
     if platform::desktop::foreground_is_self() {

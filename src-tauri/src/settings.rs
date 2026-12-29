@@ -703,7 +703,7 @@ pub struct Settings {
     /// Version of the format this file was written in, so a later release can
     /// tell what it has to migrate and an older one what it cannot read.
     pub format_version: u32,
-    /// Master switch for the select-to-translate feature.
+    /// Master switch for mouse triggers. Explicit shortcuts remain available.
     pub enabled: bool,
     /// Trigger when the mouse drags across text.
     pub trigger_on_drag: bool,
@@ -801,6 +801,8 @@ pub struct Settings {
     pub hotkey_ocr: String,
     /// Copy recognized text without opening a translation card.
     pub hotkey_ocr_copy: String,
+    /// Skip review for screenshot translation. Copy-only captures stay local.
+    pub ocr_auto_translate: bool,
     /// Local translation shortcut for the main editor and popup original.
     pub confirm_key: String,
     /// Which languages the on-machine recogniser may read with.
@@ -887,6 +889,7 @@ impl Default for Settings {
             hotkey_ocr: "Ctrl+Alt+Q".to_string(),
             hotkey_ocr_copy: "Ctrl+Alt+W".to_string(),
             confirm_key: DEFAULT_CONFIRM_KEY.to_string(),
+            ocr_auto_translate: false,
             ocr_packs: vec![crate::ocr::models::DEFAULT_PACK.to_string()],
             developer_mode: false,
             subtitle_source_lang: "auto".to_string(),
@@ -1359,6 +1362,10 @@ impl Settings {
         if self.glossary.validate().is_err() {
             self.glossary = Default::default();
         }
+        // Older files may retain checked triggers while the master is off.
+        self.trigger_on_drag &= self.enabled;
+        self.trigger_on_double_click &= self.enabled;
+        self.enabled = self.trigger_on_drag || self.trigger_on_double_click;
         self.disabled_motion.retain(|name| {
             matches!(
                 name.as_str(),
@@ -1426,9 +1433,6 @@ impl Settings {
         self.subtitle_font_size = self.subtitle_font_size.clamp(13, 40);
         if self.cloud_id.is_empty() {
             self.cloud_id = crate::translate::new_install_id();
-        }
-        if !self.trigger_on_drag && !self.trigger_on_double_click {
-            self.trigger_on_drag = true;
         }
         // The reader's own credentials: trimmed here so nothing downstream has
         // to, and held against the same rule the window uses to decide whether
@@ -1558,6 +1562,34 @@ mod tests {
         ];
         for value in usable {
             assert_eq!(confirm_key(value), value, "{value} should be kept");
+        }
+    }
+
+    #[test]
+    fn keyboard_only_settings_survive_reload() {
+        let mut s = Settings::parse(r#"{"triggerOnDrag":false,"triggerOnDoubleClick":false}"#);
+        assert!(!s.ocr_auto_translate);
+        s.ocr_auto_translate = true;
+        let saved = Settings::parse(&serde_json::to_string(&s).unwrap());
+        assert!(!saved.trigger_on_drag && !saved.trigger_on_double_click);
+        assert!(!saved.enabled);
+        assert!(saved.ocr_auto_translate);
+    }
+
+    #[test]
+    fn selection_switch_tracks_mouse_triggers() {
+        let off = Settings::parse(r#"{"enabled":false}"#);
+        assert!(!off.enabled && !off.trigger_on_drag && !off.trigger_on_double_click);
+        for (drag, double_click) in [(true, false), (false, true), (true, true)] {
+            let settings = Settings {
+                trigger_on_drag: drag,
+                trigger_on_double_click: double_click,
+                ..Settings::default()
+            }
+            .sanitized();
+            assert!(settings.enabled);
+            assert_eq!(settings.trigger_on_drag, drag);
+            assert_eq!(settings.trigger_on_double_click, double_click);
         }
     }
 

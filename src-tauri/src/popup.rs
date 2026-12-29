@@ -339,16 +339,11 @@ pub struct RecognizedPayload {
     pub service: Option<String>,
     pub source_lang: Option<String>,
     pub target_lang: Option<String>,
+    pub auto_translate: bool,
 }
 
-/// Tells the card that a screenshot has been read, and stops there.
-///
-/// The reading is done — on this machine, at no cost to anything — and what
-/// comes next is the reader's decision rather than the app's: the card holds the
-/// text that was read, and the one button on it starts a provider. Dragging a
-/// rectangle is a request to read it, not to spend the day's characters on
-/// whatever happened to be inside it.
-pub fn reveal_recognized(app: &AppHandle, state: &AppState, text: String) {
+/// Only a new capture can request automatic translation.
+pub fn reveal_recognized(app: &AppHandle, state: &AppState, text: String, auto_translate: bool) {
     let Some(window) = popup_window(app) else {
         return;
     };
@@ -357,12 +352,13 @@ pub fn reveal_recognized(app: &AppHandle, state: &AppState, text: String) {
         "glossy://recognized",
         RecognizedPayload {
             text,
+            auto_translate,
             profile: profile.as_ref().map(|p| p.name.clone()),
             source_lang: profile.as_ref().and_then(|p| p.source.clone()),
             target_lang: profile.as_ref().and_then(|p| p.target.clone()),
             service: Some(
-                state
-                    .popup_profile()
+                profile
+                    .as_ref()
                     .map_or_else(|| state.settings().service(), |p| p.settings.service())
                     .id()
                     .into(),

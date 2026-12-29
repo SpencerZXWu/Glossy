@@ -1075,7 +1075,9 @@
   // most of them drop the selection the moment that happens. `:focus-visible`
   // is the difference - the browser matches it for the caret going into a text
   // field and for a Tab, and not for a click on a button.
+  let focusingCapture = false;
   document.addEventListener("focusin", (event) => {
+    if (focusingCapture) return;
     const field = event.target;
     if (!field || typeof field.matches !== "function") return;
     if (field.matches(":focus-visible")) Glossy.invoke("popup_take_focus").catch(() => {});
@@ -1093,16 +1095,18 @@
     closeServiceMenu();
   });
 
-  // Keep the screenshot local until explicit confirmation.
-  async function showRecognized(recognized, payload = {}) {
+  // Only a fresh capture can skip review. Settings and service changes redraw locally.
+  async function showRecognized(recognized, capture = null) {
     const value = String(recognized || "").trim();
     if (!value) return;
 
     const mine = ++ticket;
     clearTimeout(closeTimer);
     serviceMenu = null;
-    resetLanguages();
-    showProfile(payload);
+    if (capture) {
+      resetLanguages();
+      showProfile(capture);
+    }
     Glossy.render.stopSpeaking();
     current = null;
     text = value;
@@ -1114,6 +1118,7 @@
     headword.textContent = value;
     langbar.hidden = true;
     document.body.dataset.state = "recognized";
+    if (capture?.autoTranslate === true) return run(value, false);
     Glossy.render.recognized(
       content,
       { sourceText: value },
@@ -1128,8 +1133,14 @@
     size = { width: 0, height: 0 };
     await place(false);
     if (mine !== ticket) return;
-    // No auto-close is scheduled: the reader is being asked a question, and a
-    // card that takes itself away before it is answered is worse than no card.
+    if (capture) {
+      await Glossy.invoke("popup_take_focus").catch(() => {});
+      if (mine !== ticket) return;
+      // The synchronous focusin handler would otherwise activate the window twice.
+      focusingCapture = true;
+      try { content.querySelector(".original")?.focus({ preventScroll: true }); }
+      finally { focusingCapture = false; }
+    }
   }
 
   function showProfile(payload = {}) {

@@ -182,6 +182,8 @@
               <button type="button" id="ocrRun" class="ghost" data-i18n="ocr.run">Take a screenshot</button>
               <kbd id="ocrShortcut" hidden></kbd>
             </div>
+            <label class="check"><input type="checkbox" id="ocrAutoTranslate" /><span data-i18n="ocr.auto">Translate immediately after recognition</span></label>
+            <p class="hint" data-i18n="ocr.autoHint">Online services receive the recognized text without review. Copy screen text is unaffected.</p>
             <h3 class="ocr-engine-title" data-i18n="ocr.engine.title">Text recognition on this machine</h3>
             <p class="hint" data-i18n="ocr.engine.where">Images stay on your device. Download the engine and a language pack before first use.</p>
             <div class="demo-actions"><button type="button" class="ghost" id="openResources" data-i18n="nav.resources">Downloads</button></div>
@@ -264,7 +266,7 @@
             <label class="row master" for="enabled">
               <span class="row-text">
                 <strong data-i18n="master.title">Enable text selection translation</strong>
-                <span class="hint" data-i18n="master.hint">Select text and click the icon to see its translation.</span>
+                <span class="hint" data-i18n="master.hint">Turning this on enables both mouse gestures. The translation shortcut works even when both are off.</span>
               </span>
               <input type="checkbox" id="enabled" class="switch" />
             </label>

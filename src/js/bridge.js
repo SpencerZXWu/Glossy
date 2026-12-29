@@ -85,6 +85,7 @@
     hotkeyOcr: "Ctrl+Alt+Q",
     hotkeyOcrCopy: "Ctrl+Alt+W",
     confirmKey: "Enter",
+    ocrAutoTranslate: false,
     ocrPacks: ["ch", "ja"],
     developerMode: false,
     subtitleSourceLang: "ja",

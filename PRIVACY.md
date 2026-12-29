@@ -34,7 +34,7 @@ Glossy requires no account and collects no analytics or telemetry. Your translat
   policy, as the account holder's request.
 - **Offline translation (3.1.1 and later)** uses a model downloaded in Resources. The source and its surrounding sentence are not sent to translation or dictionary servers. Glossy skips online dictionary and exchange-rate lookups. A missing pack or model error stops translation without an online retry. Switching providers does not resubmit the previous offline text. Earlier versions could perform online lookups and retries. Update before translating sensitive text.
 
-**Local OCR** processes the screenshot on this computer. The image is never uploaded. If you translate the recognized text, the selected translation service applies.
+**Local OCR** processes the screenshot on this computer. The image is never uploaded. Review is the default. With automatic screenshot translation enabled, the recognized text goes directly to the selected service. Copy-only captures stay local.
 
 **Online translation** can send a word to the relay and public dictionary services for definitions, or translate its surrounding sentence when that option is enabled. Exchange-rate requests use a currency code. Online fallback can send text to other configured services.
 
@@ -83,7 +83,7 @@ Glossy 无需账号，不收集使用统计或遥测数据。翻译文本的处�
   按自己的隐私政策处理收到的文本，看到的是账号持有者本人的请求。
 - **离线翻译（3.1.1 起）**使用「离线资源」下载的本机模型。离线翻译不会将原文或所在句子发送给翻译或词典服务器，也不会查询在线词典和汇率。模型缺失或运行失败时直接报错，切换服务不会自动重发离线原文。旧版可能联网查词或重试，请先升级再翻译敏感内容。
 
-**本地 OCR** 在电脑上处理选取的屏幕区域，截图不会上传。若继续翻译识别出的文字，文字的去向取决于选择的翻译服务。
+**本地 OCR** 在电脑上处理选取的屏幕区域，截图不会上传。默认先校对再翻译。开启「截图识别后直接翻译」时，识别出的文字会直接交给所选服务，使用在线服务时会联网发送。截图复制仍仅在本机处理。
 
 **在线翻译**可能将单词发给中转服务和公开词典查询释义。开启例句上下文时，还可能翻译单词所在的句子。汇率查询只需要货币代码。启用在线服务回退时，其他已配置的服务也可能收到原文。
 

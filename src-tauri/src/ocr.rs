@@ -556,7 +556,8 @@ pub async fn ocr_region(
     // screen to look like nothing happened. What it says depends on what the
     // wait is for: the first screenshot of a language has to fetch the models
     // first, which is the longer of the two.
-    let wanted = settings::Settings::load(&app).ocr_packs;
+    let settings = settings::Settings::load(&app);
+    let wanted = settings.ocr_packs;
     if pick == Pick::Copy && languages_ready(&app, &wanted).is_empty() {
         copy_status(
             &app,
@@ -643,14 +644,8 @@ pub async fn ocr_region(
         return Ok(());
     }
 
-    // The same entry point the selection uses, with one difference: the card
-    // stops here. What was read is what the rectangle was dragged for, and
-    // translating it is a second decision — one that spends the day's
-    // characters, while the reading itself cost nothing — so the card holds the
-    // text and waits for its button. The reader's own clipboard gets it from the
-    // card, which is what a screenshot is usually wanted for in the first place.
     state.set_popup_profile(profile);
-    popup::reveal_recognized(&app, &state, recognized);
+    popup::reveal_recognized(&app, &state, recognized, settings.ocr_auto_translate);
     Ok(())
 }
 
