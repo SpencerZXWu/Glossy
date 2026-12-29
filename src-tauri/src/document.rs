@@ -14,6 +14,8 @@
 //! ask for a shorter piece than that, and may ask for the pieces that hold no
 //! letters to be left as they are.
 
+use sha2::{Digest, Sha256};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,10 +23,10 @@ use std::sync::{Arc, Mutex};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::platform;
-use crate::settings::Settings;
+use crate::settings::Service;
 use crate::state::AppState;
 use crate::translate::{self, Languages};
 
@@ -49,16 +51,50 @@ const MAX_DOCUMENT_CHARS: usize = 60_000;
 /// text stays in the backend until it is saved.
 const MAX_PREVIEW_CHARS: usize = 600;
 
-/// Document translation is not finished, so every request for it is refused and
-/// the page stays closed until it is.
-const UNDER_DEVELOPMENT: &str =
-    "Document translation is still being built, so nothing is translated yet.";
+const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
+static BUSY: AtomicBool = AtomicBool::new(false);
+static RESUME: Mutex<Option<Resume>> = Mutex::new(None);
 
-/// Refuses a document request while the feature is being built. It is read at
-/// the top of every entry point, so the work behind it stays compiled and the
-/// page cannot reach it either way.
-fn under_development() -> Result<(), String> {
-    Err(UNDER_DEVELOPMENT.to_string())
+struct Activity;
+impl Activity {
+    fn begin() -> Result<Self, String> {
+        BUSY.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .map(|_| Self)
+            .map_err(|_| "document.busy".into())
+    }
+}
+impl Drop for Activity {
+    fn drop(&mut self) {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+fn granted(window: &WebviewWindow) -> bool {
+    window.label() == crate::MAIN_LABEL && crate::pro::has_documents()
+}
+fn gate(window: &WebviewWindow) -> Result<(), String> {
+    if granted(window) {
+        Ok(())
+    } else {
+        Err("document.locked".into())
+    }
+}
+// The Pro entitlement exposes the local preview only until Baidu is connected.
+#[tauri::command]
+pub fn document_available(window: WebviewWindow) -> bool {
+    granted(&window)
+}
+
+fn document_translation_ready() -> bool {
+    false
+}
+
+struct Resume {
+    key: [u8; 32],
+    next: usize,
+    done: usize,
+    output: String,
 }
 
 /// A piece of the file: copied through, or asked for a translation.
@@ -146,7 +182,9 @@ struct Plan {
 
 /// Where a piece of a Word document came from, so the translation of it can be
 /// written back into the paragraph it belongs to.
+#[cfg_attr(not(test), allow(dead_code))] // DOCX stays in the parser until its Pro release.
 struct Word {
+    #[allow(dead_code)] // Retained for the DOCX export path planned for 5.5.
     document: crate::docx::Document,
     /// The paragraph of the document each piece of the plan belongs to, in the
     /// order the pieces are asked for.
@@ -183,9 +221,6 @@ struct Finished {
     extension: String,
     bom: bool,
     text: String,
-    /// The rewritten package of a Word document, which is what is saved instead
-    /// of the text.
-    bytes: Option<Vec<u8>>,
     /// The language it was translated into, which is part of the file name.
     target: String,
 }
@@ -231,7 +266,7 @@ pub struct Info {
     pub format: String,
     /// Characters that will be sent to the translator.
     pub chars: usize,
-    /// How many requests that takes.
+    /// Nonempty lines for the local preview, pieces for the legacy parser.
     pub segments: usize,
     /// The beginning of what will be translated, so a file read in the wrong
     /// encoding is visible before the allowance is spent on it.
@@ -261,17 +296,59 @@ enum Progress {
     Cancelled { done: usize, total: usize },
 }
 
-/// Refused while the feature is being built; the work itself is [`open`] below.
+/// Opens a supported file for local preview.
 #[tauri::command]
-pub fn document_open(
+pub async fn document_open(
+    window: WebviewWindow,
     name: String,
     data: String,
-    segment_chars: Option<usize>,
-    skip_plain_parts: Option<bool>,
 ) -> Result<Info, String> {
-    under_development()?;
-    let (info, _plan) = open(name, data, segment_chars, skip_plain_parts)?;
-    Ok(info)
+    gate(&window)?;
+    let guard = Activity::begin()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        local_preview(name, data)
+    })
+    .await
+    .map_err(|_| "document.unreadable".to_string())?
+}
+
+// Only return preview data. No pending translation, upload or export task.
+fn local_preview(name: String, data: String) -> Result<Info, String> {
+    if data.len() > MAX_FILE_BYTES.div_ceil(3) * 4 {
+        return Err("document.size54".into());
+    }
+    let bytes = STANDARD.decode(&data).map_err(|_| "document.unreadable")?;
+    if bytes.len() > MAX_FILE_BYTES {
+        return Err("document.size54".into());
+    }
+    let format = Format::of(&name).ok_or("document.format54")?;
+    let text = match format {
+        Format::Word => crate::docx::Document::parse(bytes)
+            .and_then(|doc| doc.paragraphs())
+            .map_err(|_| "document.unreadable")?
+            .join("\n"),
+        Format::Pdf => {
+            pdf_extract::extract_text_from_mem(&bytes).map_err(|_| "document.unreadable")?
+        }
+        Format::Text | Format::Markdown => decode(&bytes).map_err(|_| "document.unreadable")?.0,
+        Format::Subtitle => return Err("document.format54".into()),
+    };
+    if text.trim().is_empty() {
+        return Err(if format == Format::Pdf {
+            "document.scan"
+        } else {
+            "document.unreadable"
+        }
+        .into());
+    }
+    Ok(Info {
+        name,
+        format: format.id().into(),
+        chars: text.chars().count(),
+        segments: text.lines().filter(|line| !line.trim().is_empty()).count(),
+        sample: preview_of(&text),
+    })
 }
 
 /// Reads the file the page picked and splits it, ready to be translated.
@@ -287,6 +364,7 @@ pub fn document_open(
 /// The plan comes back with the summary instead of being read out of [`PLAN`]:
 /// the file the app has open is one, and a caller that wants the plan of the
 /// file it has just opened must not have to race another that is opening one.
+#[cfg_attr(not(test), allow(dead_code))] // Baseline parser also covers the 5.5 formats.
 fn open(
     name: String,
     data: String,
@@ -342,128 +420,138 @@ fn open(
         segments: plan.segments(),
         sample: sample_of(&plan),
     };
-    // A translation of the file that was open is no longer what the page is
-    // looking at, so a run still in flight is asked to stop.
-    STOPPED.store(true, Ordering::SeqCst);
-    *FINISHED.lock().unwrap() = None;
-    *PLAN.lock().unwrap() = Some(plan.clone());
     Ok((info, plan))
 }
 
-/// Translates the file that is open, reporting after every piece.
-///
-/// A failure stops the run instead of skipping the piece: a translation with a
-/// hole in it is worse than no translation, and the page says which piece it
-/// stopped on.
+/// Runs one explicit provider at a time. Completed segments are retained for retry.
 #[tauri::command]
 pub async fn document_start(
     app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, Arc<AppState>>,
+    service: Service,
     source: Option<String>,
-    target: Option<String>,
+    target: String,
 ) -> Result<(), String> {
-    under_development()?;
-    let Some(plan) = PLAN.lock().unwrap().clone() else {
-        return Err("No document is open.".to_string());
-    };
-    let mut settings: Settings = state.settings();
-    // One request per piece, so the sentence pairing of the popup would only
-    // add a second copy of every line to the answer.
+    gate(&window)?;
+    let _guard = Activity::begin()?;
+    let plan = PLAN
+        .lock()
+        .map_err(|_| "document.busy")?
+        .clone()
+        .ok_or("No document is open.")?;
+    if plan.word.is_some() {
+        return Err("document.format54".into());
+    }
+    let mut settings = state.settings();
+    if !document_translation_ready() {
+        return Err("document.provider54".into());
+    }
+    if !translate::languages::ALL.contains(&target.as_str())
+        || !translate::languages::serves(service, &target)
+        || source
+            .as_ref()
+            .is_some_and(|lang| lang != "auto" && !translate::languages::serves(service, lang))
+    {
+        return Err("document.language54".into());
+    }
+    settings.set_service(service);
+    settings.fallback_enabled = false;
     settings.sentence_pairs = false;
-    let languages = Languages { source, target };
-    // The file is named after the language it came out in: the one picked here,
-    // or the one the settings translate into when the page left it to them.
-    let target = languages
-        .target_code()
-        .map(str::to_string)
-        .unwrap_or_else(|| settings.target_lang.clone());
+    let key: [u8; 32] = Sha256::digest(
+        serde_json::to_vec(&(&settings, &source, &target)).map_err(|_| "document.busy")?,
+    )
+    .into();
+    let languages = Languages {
+        source,
+        target: Some(target.clone()),
+    };
+    let mut resume = RESUME
+        .lock()
+        .map_err(|_| "document.busy")?
+        .take()
+        .filter(|r| r.key == key)
+        .unwrap_or(Resume {
+            key,
+            next: 0,
+            done: 0,
+            output: String::new(),
+        });
+    *FINISHED.lock().map_err(|_| "document.busy")? = None;
     let total = plan.segments();
     STOPPED.store(false, Ordering::SeqCst);
-    let mut done = 0usize;
-    let mut text = String::new();
-    // The translation of a Word paragraph is put together from the pieces it
-    // was cut into, so it can be written back into the paragraph as one text.
-    let mut translated: Vec<(usize, String)> = Vec::new();
-    let mut asked = 0usize;
-    for part in &plan.parts {
-        let segment = match part {
-            Part::Keep(kept) => {
-                text.push_str(kept);
-                continue;
-            }
-            Part::Translate(segment) => segment,
-        };
+    emit(
+        &app,
+        Progress::Underway {
+            done: resume.done,
+            total,
+        },
+    );
+
+    while let Some(part) = plan.parts.get(resume.next) {
         if STOPPED.load(Ordering::SeqCst) {
-            emit(&app, Progress::Cancelled { done, total });
+            emit(
+                &app,
+                Progress::Cancelled {
+                    done: resume.done,
+                    total,
+                },
+            );
+            *RESUME.lock().map_err(|_| "document.busy")? = Some(resume);
             return Ok(());
         }
-        match translate::translate(segment, &settings, &languages).await {
-            Ok(result) => match &plan.word {
-                Some(word) => {
-                    let paragraph = word.paragraphs.get(asked).copied().unwrap_or(usize::MAX);
-                    match translated.last_mut() {
-                        Some((index, buffer)) if *index == paragraph => {
-                            buffer.push_str(&result.translation)
-                        }
-                        _ => translated.push((paragraph, result.translation)),
+        match part {
+            Part::Keep(text) => resume.output.push_str(text),
+            Part::Translate(segment) => {
+                let (prefix, content, suffix) = whitespace_edges(segment);
+                let answer = translate::translate(content, &settings, &languages).await;
+                match answer {
+                    Ok(result) if !result.translation.trim().is_empty() => {
+                        resume.output.push_str(prefix);
+                        resume.output.push_str(result.translation.trim());
+                        resume.output.push_str(suffix);
+                    }
+                    rejected => {
+                        let message = rejected.err().unwrap_or_else(|| "document.empty54".into());
+                        emit(
+                            &app,
+                            Progress::Failed {
+                                message,
+                                done: resume.done,
+                                total,
+                            },
+                        );
+                        *RESUME.lock().map_err(|_| "document.busy")? = Some(resume);
+                        return Ok(());
                     }
                 }
-                None => text.push_str(&result.translation),
-            },
-            Err(message) => {
+                resume.done += 1;
                 emit(
                     &app,
-                    Progress::Failed {
-                        message,
-                        done,
+                    Progress::Underway {
+                        done: resume.done,
                         total,
                     },
                 );
-                return Ok(());
             }
         }
-        asked += 1;
-        done += 1;
-        emit(&app, Progress::Underway { done, total });
+        if resume.output.len() > MAX_OUTPUT_BYTES {
+            return Err("document.size54".into());
+        }
+        resume.next += 1;
     }
-    let (text, bytes) = match &plan.word {
-        Some(word) => {
-            let text = translated
-                .iter()
-                .map(|(_, text)| text.as_str())
-                .collect::<Vec<_>>()
-                .join("\n\n");
-            let translations = translated.into_iter().collect();
-            match word.document.rewrite(&translations) {
-                Ok(bytes) => (text, Some(bytes)),
-                Err(message) => {
-                    emit(
-                        &app,
-                        Progress::Failed {
-                            message,
-                            done,
-                            total,
-                        },
-                    );
-                    return Ok(());
-                }
-            }
-        }
-        None => (text, None),
-    };
-    let preview = preview_of(&text);
-    *FINISHED.lock().unwrap() = Some(Finished {
-        name: plan.name.clone(),
-        extension: plan.extension.clone(),
+    let preview = preview_of(&resume.output);
+    *FINISHED.lock().map_err(|_| "document.busy")? = Some(Finished {
+        name: plan.name,
+        extension: plan.extension,
         bom: plan.bom,
-        text,
-        bytes,
+        text: resume.output,
         target,
     });
     emit(
         &app,
         Progress::Done {
-            done,
+            done: resume.done,
             total,
             preview,
         },
@@ -471,46 +559,80 @@ pub async fn document_start(
     Ok(())
 }
 
-/// Asks the translation in flight to stop after the piece it is on.
-#[tauri::command]
-pub fn document_cancel() {
-    STOPPED.store(true, Ordering::SeqCst);
+fn whitespace_edges(text: &str) -> (&str, &str, &str) {
+    let trimmed = text.trim_start();
+    let start = text.len() - trimmed.len();
+    let content = trimmed.trim_end();
+    (&text[..start], content, &trimmed[content.len()..])
 }
 
-/// Writes the finished translation to the folder the page chose, the Desktop
-/// when it chose none, and answers with the path it used.
 #[tauri::command]
-pub fn document_save(app: AppHandle, directory: Option<String>) -> Result<String, String> {
-    under_development()?;
-    let finished = FINISHED.lock().unwrap();
+pub fn document_cancel(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != crate::MAIN_LABEL {
+        return Err("document.locked".into());
+    }
+    STOPPED.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn document_save(
+    app: AppHandle,
+    window: WebviewWindow,
+    directory: Option<String>,
+) -> Result<String, String> {
+    gate(&window)?;
+    let _guard = Activity::begin()?;
+    let finished = FINISHED.lock().map_err(|_| "document.busy")?;
     let finished = finished
         .as_ref()
         .ok_or("There is no finished translation to save.")?;
     let directory = save_directory(&app, directory)?;
-    let path = directory.join(output_name(
-        &finished.name,
-        &finished.target,
-        &finished.extension,
-    ));
-    let bytes = match &finished.bytes {
-        // A Word document goes out as the document it came in as, with the
-        // translated paragraphs written into it, so its styles, its tables and
-        // its pictures are the ones the reader already knows.
-        Some(bytes) => bytes.clone(),
-        None => {
-            let mut bytes = Vec::new();
-            // A file that came in with a byte order mark goes out with one, so
-            // a reader that needed it still finds it.
-            if finished.bom {
-                bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
-            }
-            bytes.extend_from_slice(finished.text.as_bytes());
-            bytes
+    let name = output_name(&finished.name, &finished.target, &finished.extension);
+    let mut bytes = Vec::new();
+    if finished.bom {
+        bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+    }
+    bytes.extend_from_slice(finished.text.as_bytes());
+    save_new(&directory, &name, &bytes).map(|path| path.display().to_string())
+}
+
+fn save_new(directory: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let stem = Path::new(name)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or("document.storage54")?;
+    let extension = Path::new(name)
+        .extension()
+        .and_then(|s| s.to_str())
+        .ok_or("document.storage54")?;
+    for index in 0..1000 {
+        let path = if index == 0 {
+            directory.join(name)
+        } else {
+            directory.join(format!("{stem} ({index}).{extension}"))
+        };
+        let mut file = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err("document.storage54".into()),
+        };
+        if file
+            .write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .is_err()
+        {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err("document.storage54".into());
         }
-    };
-    std::fs::write(&path, bytes)
-        .map_err(|error| format!("could not write {}: {error}", path.display()))?;
-    Ok(path.display().to_string())
+        return Ok(path);
+    }
+    Err("document.storage54".into())
 }
 
 /// Tells the settings window what happened. The window is the one that started
@@ -547,9 +669,8 @@ fn save_directory(app: &AppHandle, chosen: Option<String>) -> Result<PathBuf, St
 /// Asks Windows for the folder translations should be saved into. The picker is
 /// the one every program uses, so it looks like any other Save As.
 #[tauri::command]
-pub async fn document_pick_directory(app: AppHandle) -> Option<String> {
-    // Closed while the feature is being built, so no folder picker opens.
-    if under_development().is_err() {
+pub async fn document_pick_directory(app: AppHandle, window: WebviewWindow) -> Option<String> {
+    if !granted(&window) {
         return None;
     }
     use tauri_plugin_dialog::DialogExt;
@@ -815,6 +936,162 @@ fn markdown(text: &str, splitting: Splitting) -> Vec<Part> {
     }
     flush(&mut parts, &mut piece, splitting);
     parts
+}
+
+/// Keep syntax whose translation might change the destination or structure.
+/// Tables, raw HTML lines and reference links are passed through as a unit.
+#[cfg(test)]
+fn safe_markdown(text: &str, splitting: Splitting) -> Vec<Part> {
+    let mut parts = Vec::new();
+    let mut fence: Option<(char, usize)> = None;
+    let mut front_matter = text.starts_with("---\n") || text.starts_with("---\r\n");
+    for (index, line) in lines(text).into_iter().enumerate() {
+        let content = body(line);
+        let trimmed = content.trim_start();
+        let marker = trimmed.chars().next().filter(|c| matches!(c, '\x60' | '~'));
+        let fence_width = marker.map_or(0, |m| trimmed.chars().take_while(|c| *c == m).count());
+        if let Some((open, width)) = fence {
+            parts.push(Part::Keep(line.to_string()));
+            if marker == Some(open)
+                && fence_width >= width
+                && trimmed[fence_width..].trim().is_empty()
+            {
+                fence = None;
+            }
+        } else if front_matter {
+            parts.push(Part::Keep(line.to_string()));
+            if index > 0 && matches!(trimmed.trim_end(), "---" | "...") {
+                front_matter = false;
+            }
+        } else if fence_width >= 3 {
+            fence = marker.map(|m| (m, fence_width));
+            parts.push(Part::Keep(line.to_string()));
+        } else if is_blank(line)
+            || is_thematic_break(content)
+            || content.starts_with("    ")
+            || content.starts_with('\t')
+            || trimmed.starts_with('<')
+            || content.contains('|')
+            || (trimmed.starts_with('[') && trimmed.contains("]:"))
+        {
+            parts.push(Part::Keep(line.to_string()));
+        } else {
+            let padding = content.len() - trimmed.len();
+            let (marker, prose) = marker_of(trimmed);
+            if padding != 0 {
+                parts.push(Part::Keep(content[..padding].into()));
+            }
+            if !marker.is_empty() {
+                parts.push(Part::Keep(marker.into()));
+            }
+            protect_inline(prose, splitting, &mut parts);
+            if line.len() > content.len() {
+                parts.push(Part::Keep(line[content.len()..].into()));
+            }
+        }
+    }
+    parts
+}
+
+#[cfg(test)]
+fn protect_inline(text: &str, splitting: Splitting, parts: &mut Vec<Part>) {
+    let mut start = 0;
+    let mut at = 0;
+    while at < text.len() {
+        let tail = &text[at..];
+        let ch = tail.chars().next().expect("nonempty tail");
+        let keep = if tail.starts_with("https://") || tail.starts_with("http://") {
+            tail.find(char::is_whitespace).unwrap_or(tail.len())
+        } else if ch == '\x60' {
+            let run = tail.bytes().take_while(|&b| b == b'\x60').count();
+            tail[run..]
+                .find(&tail[..run])
+                .map_or(tail.len(), |end| end + run * 2)
+        } else if ch == '[' || tail.starts_with("![") {
+            tail.find(']').map_or(0, |end| {
+                let after = &tail[end + 1..];
+                if let Some(link) = after.strip_prefix('(') {
+                    // A destination may contain balanced parentheses.
+                    let mut depth = 1;
+                    for (offset, character) in link.char_indices() {
+                        match character {
+                            '(' => depth += 1,
+                            ')' => depth -= 1,
+                            _ => (),
+                        }
+                        if depth == 0 {
+                            return end + 3 + offset;
+                        }
+                    }
+                    tail.len()
+                } else if after.starts_with('[') {
+                    after
+                        .find(']')
+                        .map_or(tail.len(), |offset| end + 2 + offset)
+                } else {
+                    end + 1
+                }
+            })
+        } else if ch == '\\' {
+            ch.len_utf8() + tail[1..].chars().next().map_or(0, char::len_utf8)
+        } else if matches!(ch, '*' | '_' | '~' | '#') {
+            tail.chars().take_while(|c| *c == ch).count()
+        } else if ch == '<' {
+            tail.find('>').map_or(0, |end| end + 1)
+        } else {
+            0
+        };
+        if keep == 0 {
+            at += ch.len_utf8();
+            continue;
+        }
+        parts.extend(chunk(&text[start..at], splitting));
+        parts.push(Part::Keep(tail[..keep].into()));
+        at += keep;
+        start = at;
+    }
+    parts.extend(chunk(&text[start..], splitting));
+}
+
+#[cfg(test)]
+#[test]
+fn protected_markdown_preserves_urls_code_and_file_structure() {
+    let original = "---\r\nlang: en\r\n---\r\n# Heading\r\n- Read [docs](https://example.org/a(b)) and \x60x()\x60\r\n\x60\x60\x60\x60rust\r\n\x60\x60\x60\r\nrestore();\r\n\x60\x60\x60\x60\r\n";
+    let parts = safe_markdown(original, Splitting::asked(None, Some(true)));
+    let rebuilt: String = parts
+        .iter()
+        .map(|p| match p {
+            Part::Keep(text) | Part::Translate(text) => text.as_str(),
+        })
+        .collect();
+    assert_eq!(rebuilt, original);
+    let sent: String = parts
+        .iter()
+        .filter_map(|p| match p {
+            Part::Keep(_) => None,
+            Part::Translate(text) => Some(text.as_str()),
+        })
+        .collect();
+    assert!(sent.contains("Heading"));
+    assert!(sent.contains("Read"));
+    for protected in ["https://example.org", "x()", "restore();", "lang: en"] {
+        assert!(!sent.contains(protected));
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn document_export_never_overwrites_an_existing_file() {
+    let dir = std::env::temp_dir().join(format!("glossy-document-save-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let first = save_new(&dir, "notes.zh-CN.md", b"original").unwrap();
+    let second = save_new(&dir, "notes.zh-CN.md", b"second").unwrap();
+    assert_ne!(first, second);
+    assert_eq!(std::fs::read(&first).unwrap(), b"original");
+    assert_eq!(std::fs::read(&second).unwrap(), b"second");
+    std::fs::remove_file(first).unwrap();
+    std::fs::remove_file(second).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }
 
 /// The fence a line opens a code block with, if it opens one.
@@ -1182,19 +1459,6 @@ mod tests {
         assert_eq!(chunk("", defaults()), Vec::<Part>::new());
     }
 
-    #[test]
-    fn the_page_is_refused_while_the_feature_is_being_built() {
-        match document_open(
-            "notes.md".to_string(),
-            STANDARD.encode(b"hello"),
-            None,
-            None,
-        ) {
-            Err(error) => assert_eq!(error, UNDER_DEVELOPMENT),
-            Ok(_) => panic!("the page is closed until the feature is finished"),
-        }
-    }
-
     /// Opens a file the way the page does, with the choices it sends, and gives
     /// back both the summary and the plan the file was split into.
     fn opened_plan(
@@ -1326,6 +1590,25 @@ mod tests {
     }
 
     #[test]
+    fn local_preview_does_not_require_a_translation_plan() {
+        let result =
+            local_preview("book.pdf".into(), STANDARD.encode(pdf("Preview only"))).unwrap();
+        assert!(result.sample.contains("Preview only"));
+        assert_eq!(
+            local_preview("scan.pdf".into(), STANDARD.encode(pdf("")))
+                .err()
+                .as_deref(),
+            Some("document.scan")
+        );
+        assert!(local_preview("broken.docx".into(), STANDARD.encode("bad")).is_err());
+        assert!(local_preview(
+            "book.txt".into(),
+            STANDARD.encode("X".repeat(MAX_FILE_BYTES + 1))
+        )
+        .is_err());
+    }
+
+    #[test]
     fn a_pdf_is_opened_as_the_text_of_its_pages() {
         let (info, plan) = opened_plan("report.pdf", &pdf("Hello there."), None, None);
         assert_eq!(info.format, "pdf");
@@ -1351,6 +1634,8 @@ mod tests {
              <w:p><w:r><w:t>7</w:t></w:r></w:p>\
              <w:p><w:r><w:t>Second line.</w:t></w:r></w:p></w:body></w:document>",
         )]);
+        let preview = local_preview("letter.docx".into(), STANDARD.encode(&bytes)).unwrap();
+        assert!(preview.sample.contains("First line.\n7\nSecond line."));
         let (info, plan) = opened_plan("letter.docx", &bytes, None, None);
         assert_eq!(info.format, "docx");
         assert_eq!(info.segments, 2);

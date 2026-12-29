@@ -527,7 +527,9 @@
     // The relay can tell the App something about itself as well as translate:
     // that this build is older than the one it serves. It goes last, so the
     // translation keeps the top of the card.
+    if (data.glossaryApplied > 0) target.appendChild(node("div", "foot glossary-applied", Glossy.i18n.t("glossary.applied", data.glossaryApplied)));
     updateLine(target, data.notice, opts);
+    if (data.glossarySkipped === true) target.appendChild(node("div", "foot glossary-skipped", Glossy.i18n.t("glossary.skipped")));
   }
 
   /**
@@ -961,9 +963,14 @@
   Glossy.languagesFor = languagesFor;
   Glossy.servesLanguage = servesLanguage;
   Glossy.errorMessage = function (error) {
+    const glossaryCode = String(error?.message || error || "");
+    if (/^glossary_[a-z_]+$/.test(glossaryCode)) {
+      const key = "glossary.error." + glossaryCode.slice(9).replaceAll("_", "-");
+      const text = Glossy.i18n.t(key);
+      if (text !== key) return text;
+    }
     const message = typeof error === "string" ? error : error && error.message;
     if (typeof message !== "string") return Glossy.i18n.t("render.failed");
-    if (message.startsWith("The configured personal AI service")) return Glossy.i18n.t("localApi.serviceMissing");
     if (message === "Nothing was selected.") return Glossy.i18n.t("render.noSelection");
     if (message.startsWith("No text was found")) return Glossy.i18n.t("render.noText");
     if (message.startsWith("The offline translation pack is not downloaded")) return Glossy.i18n.t("render.offlineMissing");

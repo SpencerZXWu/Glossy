@@ -1,13 +1,48 @@
 (function (Glossy) {
   Glossy.createHistoryPanel = function ({ els, redrawing, keptIn, toggleKept, showToast, onHistoryChanged, STAR_ICON, COPY_ICON, REMOVE_ICON }) {
-    let history = [];
+    let history = [], generation = 0;
+    const t = (zh,en) => Glossy.i18n.language() === "zh" ? zh : en;
+    const originName = origin => ({
+      ai:t("大模型翻译","LLM translation"), compare:t("多服务对比","Comparison"), document:t("文档翻译","Document translation")
+    })[origin] || "";
+    const inFlight = new Set();
+    async function openDocument(doc) {
+      if (!["pending","ready"].includes(doc.status) || inFlight.has(doc.job)) return;
+      inFlight.add(doc.job);
+      try {
+        await Glossy.invoke("open_document_download",{job:doc.job});
+      } catch (error) {
+        const messages = {
+          pending:t("仍在翻译，请稍后再查。","Still translating. Check again later."),
+          expired:t("查询已过期，请联系作者核对额度。","Query expired. Contact support to check credits."),
+          "credit.offline":t("请先切换到在线服务。","Switch to an online service first."),
+          "ai.docFailed":t("翻译失败，文档额度已退回。","Translation failed. Credits returned."),
+          "credit.license":t("请先激活原来的云端额度。","Activate the original credits first.")
+        };
+        showToast(messages[String(error)] || t("无法打开，请检查网络或链接是否已过期。","Check your connection or whether the link expired."));
+      } finally {
+        inFlight.delete(doc.job);
+        if (doc.status === "pending") await loadHistory();
+      }
+    }
+    function documentButton(doc) {
+      if (!doc || !["ready","pending"].includes(doc.status)) return null;
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="ghost document-history-action";
+      button.textContent=doc.status==="ready"?t("下载译文","Download"):t("查询进度","Check status");
+      button.title=t("在默认浏览器打开已完成的译文，链接可能过期。","Open completed translation in the browser. Links may expire.");
+      button.onclick=event=>{event.stopPropagation();openDocument(doc);};
+      return button;
+    }
+    Glossy.documentAction=job=>documentButton(history.find(e=>e.document?.job===job)?.document);
     /** Reads the history the backend keeps and shows it. */
     async function loadHistory() {
-      try {
-        history = (await Glossy.invoke("history_list")) || [];
-      } catch (error) {
-        history = [];
-      }
+      const mine=++generation;
+      const rows=await Glossy.invoke("history_list").catch(()=>[]);
+      if(mine!==generation)return;
+      history=rows||[];
+      Glossy.credit?.refreshHistory?.();
       renderHistory();
       onHistoryChanged?.();
     }
@@ -19,6 +54,7 @@
       return history.filter((entry) => {
         const result = entry.result || {};
         return (
+          originName(entry.origin).toLowerCase().includes(needle) ||
           String(result.sourceText || "").toLowerCase().includes(needle) ||
           String(result.translation || "").toLowerCase().includes(needle)
         );
@@ -67,13 +103,18 @@
         source.textContent = result.sourceText || "";
         const translation = document.createElement("div");
         translation.className = "history-translation";
-        translation.textContent = result.translation || "";
+        translation.textContent = entry.document ? ({
+          ready:t("请及时下载，链接可能过期。","Download soon. The link may expire."),
+          pending:t("可查询进度，完成后将在浏览器中打开。","Check progress to open the finished translation."),
+          failed:t("翻译失败，额度已退回。","Translation failed. Credits returned."),
+          expired:t("任务查询已过期。","Task query expired.")
+        })[entry.document.status] : result.translation || "";
         const meta = document.createElement("div");
         meta.className = "history-meta";
         meta.textContent = [
-          Glossy.i18n.providerName(result.provider),
+          originName(entry.origin), Glossy.i18n.providerName(result.provider),
           new Date(Number(entry.at) * 1000).toLocaleString(),
-        ].join(" · ");
+        ].filter(Boolean).join(" · ");
         body.append(source, translation, meta);
 
         const actions = document.createElement("div");
@@ -103,11 +144,17 @@
             await loadHistory();
           }),
         );
+        if (entry.document) {
+          const remove=actions.lastElementChild;
+          const button=documentButton(entry.document);
+          actions.replaceChildren(...(button?[button]:[]),remove);
+          item.title=button?.title || "";
+        }
         // The star and the two buttons belong to this entry, which is how the
         // keyboard finds the one it was on when the list is drawn again.
         for (const button of actions.children) button.dataset.id = String(entry.id);
 
-        const open = () => Glossy.invoke("history_reopen", { id: entry.id }).catch(() => null);
+        const open = () => entry.document ? openDocument(entry.document) : Glossy.invoke("history_reopen", { id: entry.id }).catch(() => null);
         item.addEventListener("click", open);
         item.addEventListener("keydown", (event) => {
           if (event.target === item && (event.key === "Enter" || event.key === " ")) {
@@ -142,9 +189,11 @@
     }
     function historyNeighbor(result, direction) {
       if (!result) return null;
-      const index = history.findIndex(({ result: item }) =>
-        item.sourceText === result.sourceText && item.targetLang === result.targetLang);
-      return index < 0 ? null : history[index - direction] || null;
+      const rows=history.filter(e=>!e.document);
+      const matches=({result:item})=>item.sourceText===result.sourceText && item.targetLang===result.targetLang;
+      let index=rows.findIndex(e=>matches(e) && e.result.provider===result.provider && e.result.translation===result.translation);
+      if(index<0) index=rows.findIndex(matches);
+      return index<0 ? null : rows[index-direction] || null;
     }
     return { historyNeighbor, loadHistory, renderHistory, historyButton, clearHistory };
   };

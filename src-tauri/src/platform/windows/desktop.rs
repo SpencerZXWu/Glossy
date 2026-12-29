@@ -282,15 +282,15 @@ unsafe fn root_owner_of(window: HWND) -> HWND {
     }
 }
 
-/// Programs that own a visible window right now, as `(process, window title)`.
+/// Programs that own a visible window right now, as `(process, window title, executable path)`.
 ///
 /// One entry per program: the first window with a title stands in for it.
-pub fn visible_apps() -> Vec<(String, String)> {
-    let mut collected: Vec<(String, String)> = Vec::new();
+pub fn visible_apps() -> Vec<(String, String, String)> {
+    let mut collected: Vec<(String, String, String)> = Vec::new();
     unsafe {
         let _ = EnumWindows(
             Some(collect_app),
-            LPARAM(&mut collected as *mut Vec<(String, String)> as isize),
+            LPARAM(&mut collected as *mut Vec<(String, String, String)> as isize),
         );
     }
     collected.sort_by(|a, b| a.0.cmp(&b.0));
@@ -298,13 +298,17 @@ pub fn visible_apps() -> Vec<(String, String)> {
 }
 
 unsafe extern "system" fn collect_app(window: HWND, lparam: LPARAM) -> BOOL {
-    let collected = unsafe { &mut *(lparam.0 as *mut Vec<(String, String)>) };
+    let collected = unsafe { &mut *(lparam.0 as *mut Vec<(String, String, String)>) };
     if unsafe { IsWindowVisible(window) }.as_bool() {
         let title = unsafe { window_title(window) };
         if !title.is_empty() {
-            if let Some(name) = unsafe { process_name_of_window(window) } {
-                if !collected.iter().any(|(known, _)| known == &name) {
-                    collected.push((name, title));
+            if let Some(path) = unsafe { process_path_of_window(window) } {
+                if !collected
+                    .iter()
+                    .any(|(_, _, known)| known.eq_ignore_ascii_case(&path))
+                {
+                    let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_owned();
+                    collected.push((name, title, path));
                 }
             }
         }
@@ -332,6 +336,15 @@ unsafe fn window_title(window: HWND) -> String {
 
 /// File name of the executable owning `window`, or `None` for our own windows.
 unsafe fn process_name_of_window(window: HWND) -> Option<String> {
+    let path = unsafe { process_path_of_window(window) }?;
+    path.rsplit(['\\', '/']).next().map(str::to_owned)
+}
+
+pub fn process_path(owner: Handle) -> Option<String> {
+    unsafe { process_path_of_window(HWND(owner.0 as _)) }
+}
+
+unsafe fn process_path_of_window(window: HWND) -> Option<String> {
     unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(window, Some(&mut pid));
@@ -340,7 +353,7 @@ unsafe fn process_name_of_window(window: HWND) -> Option<String> {
         }
 
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buffer = [0u16; 512];
+        let mut buffer = vec![0u16; 32768];
         let mut length = buffer.len() as u32;
         let named = QueryFullProcessImageNameW(
             process,
@@ -353,11 +366,7 @@ unsafe fn process_name_of_window(window: HWND) -> Option<String> {
             return None;
         }
 
-        let path = String::from_utf16_lossy(&buffer[..length as usize]);
-        path.rsplit(['\\', '/'])
-            .next()
-            .filter(|name| !name.is_empty())
-            .map(|name| name.to_string())
+        Some(String::from_utf16_lossy(&buffer[..length as usize]))
     }
 }
 

@@ -6,7 +6,7 @@
 .motion-options + .hint { margin-top: 14px; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
 
-  :root:not([data-motion-off~="buttons"]) .shell button:enabled:active,
+  :root:not([data-motion-off~="buttons"]) .shell button:not(.nav-group):enabled:active,
   :root:not([data-motion-off~="popup"]) body[data-state] button:enabled:active { scale: .96; }
 }
 :root[data-motion-off~="popup"] body[data-state] :is(.card, .badge, .card *, .skeleton span),

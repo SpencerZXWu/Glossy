@@ -1,6 +1,6 @@
 {
   "name": "glossy",
-  "version": "4.2.2",
+  "version": "5.5.0",
   "private": true,
   "description": "Glossy - a lightweight select-to-translate desktop app built with Tauri",
   "scripts": {

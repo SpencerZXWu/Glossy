@@ -505,7 +505,7 @@
         text: value,
         offlineOnly: offlineText,
         forceRefresh,
-        sourceLang: pair.source === AUTO ? null : pair.source,
+        sourceLang: pair.source,
         targetLang: pair.target,
       });
       if (mine !== ticket) return;
@@ -582,7 +582,7 @@
     try {
       details = await Glossy.invoke("word_details", {
         text,
-        sourceLang: pair.source === AUTO ? null : pair.source,
+        sourceLang: pair.source,
         targetLang: result.targetLang || null,
       });
     } catch (error) {
@@ -1094,7 +1094,7 @@
   });
 
   // Keep the screenshot local until explicit confirmation.
-  async function showRecognized(recognized) {
+  async function showRecognized(recognized, payload = {}) {
     const value = String(recognized || "").trim();
     if (!value) return;
 
@@ -1102,6 +1102,7 @@
     clearTimeout(closeTimer);
     serviceMenu = null;
     resetLanguages();
+    showProfile(payload);
     Glossy.render.stopSpeaking();
     current = null;
     text = value;
@@ -1131,14 +1132,24 @@
     // card that takes itself away before it is answered is worse than no card.
   }
 
+  function showProfile(payload = {}) {
+    const label = document.getElementById("popupProfile");
+    label.hidden = !payload.profile;
+    label.textContent = payload.profile ? Glossy.i18n.t("profiles.applied", payload.profile) : "";
+    if (payload.service) service = payload.service;
+    else if (!payload.profile) loadService();
+    if (payload.sourceLang) pair.source = payload.sourceLang;
+    if (payload.targetLang) pair.target = payload.targetLang;
+  }
   Glossy.listen("glossy://recognized", (event) => {
     const payload = (event && event.payload) || {};
-    showRecognized(payload.text);
+    showRecognized(payload.text, payload);
   });
 
   Glossy.listen("glossy://selection", (event) => {
     resetLanguages();
     const payload = (event && event.payload) || {};
+    showProfile(payload);
     const value = payload.text;
     // A selection on its own only puts the badge on screen; the click is what
     // buys a translation. A card that is pinned, and the shortcut, which the
@@ -1152,6 +1163,7 @@
     // The card may be one the history put back, in which case it names the entry
     // it came from; the shapes are the payload and a bare result for anything
     // that has no entry to name.
+    showProfile();
     showStored(payload.result || payload, payload.historyId);
   });
 
@@ -1174,6 +1186,7 @@
     // The card goes up the moment a rectangle is accepted, before anything is
     // read: what is coming is either a first-use download of the text reader or
     // the recognition itself.
+    document.getElementById("popupProfile").hidden = true;
     const waitingFor = String((event && event.payload) || "");
     resetLanguages();
     clearTimeout(closeTimer);

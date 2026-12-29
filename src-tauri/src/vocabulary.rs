@@ -93,6 +93,23 @@ pub fn toggle(app: &AppHandle, result: &TranslationResult) -> bool {
     kept
 }
 
+pub fn keep_if_new(app: &AppHandle, result: &TranslationResult) -> bool {
+    {
+        let Ok(mut entries) = ENTRIES.lock() else {
+            return false;
+        };
+        if entries
+            .iter()
+            .any(|entry| same_word(entry, &result.source_text, &result.target_lang))
+        {
+            return false;
+        }
+        insert(&mut entries, result, now());
+    }
+    store(app);
+    true
+}
+
 /// The newest entry first: the word just kept is the one the reader wants to
 /// see at the top of the book.
 fn flip(entries: &mut Vec<Entry>, result: &TranslationResult, at: u64) -> bool {
@@ -103,6 +120,11 @@ fn flip(entries: &mut Vec<Entry>, result: &TranslationResult, at: u64) -> bool {
         entries.remove(index);
         return false;
     }
+    insert(entries, result, at);
+    true
+}
+
+fn insert(entries: &mut Vec<Entry>, result: &TranslationResult, at: u64) {
     entries.insert(
         0,
         Entry {
@@ -112,7 +134,6 @@ fn flip(entries: &mut Vec<Entry>, result: &TranslationResult, at: u64) -> bool {
         },
     );
     entries.truncate(MAX_ENTRIES);
-    true
 }
 
 /// One kept word is one text in one target language; translating the same text
@@ -236,32 +257,7 @@ fn write_entries(path: &std::path::Path, entries: &[Entry]) -> std::io::Result<(
 }
 
 fn write_atomic(path: &std::path::Path, raw: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    static TEMP_ID: AtomicU64 = AtomicU64::new(0);
-    let temporary = path.with_file_name(format!(
-        ".glossy-wordbook-{}-{}-{}.tmp",
-        std::process::id(),
-        now(),
-        TEMP_ID.fetch_add(1, Ordering::Relaxed)
-    ));
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)?;
-    let outcome = (|| {
-        file.write_all(raw)?;
-        file.sync_all()?;
-        Ok::<(), std::io::Error>(())
-    })();
-    drop(file);
-    let outcome = outcome.and_then(|()| std::fs::rename(&temporary, path));
-    if outcome.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
-    outcome
+    crate::storage::write_atomic(path, raw)
 }
 
 #[cfg(test)]
@@ -287,6 +283,8 @@ mod tests {
             pairs: Vec::new(),
             conversions: Vec::new(),
             notice: None,
+            glossary_applied: 0,
+            glossary_skipped: false,
         }
     }
 

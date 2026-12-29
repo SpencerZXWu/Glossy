@@ -81,6 +81,10 @@ impl Document {
         let mut archive = ZipArchive::new(Cursor::new(&self.bytes[..]))
             .map_err(|error| format!("it is not a zip package: {error}"))?;
         let mut out = Vec::new();
+        if archive.len() > 4096 {
+            return Err("Too many DOCX parts".into());
+        }
+        let mut remaining: u64 = 12 * 1024 * 1024;
         for index in 0..archive.len() {
             let mut file = archive
                 .by_index(index)
@@ -90,8 +94,13 @@ impl Document {
             }
             let name = file.name().to_string();
             let mut xml = String::new();
-            file.read_to_string(&mut xml)
+            Read::by_ref(&mut file)
+                .take(remaining + 1)
+                .read_to_string(&mut xml)
                 .map_err(|_| format!("`{name}` is not text Glossy can read."))?;
+            remaining = remaining
+                .checked_sub(xml.len() as u64)
+                .ok_or("DOCX text too large")?;
             drop(file);
             let mut paragraphs = read_paragraphs(&xml)?;
             paragraphs.retain(|paragraph| !paragraph.runs.is_empty());

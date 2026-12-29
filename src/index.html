@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="styles/app.css" />
     <link rel="stylesheet" href="styles/cleanup.css" />
     <link rel="stylesheet" href="styles/collection.css" />
+    <link rel="stylesheet" href="styles/glossary.css" />
     <link rel="stylesheet" href="styles/motion.css" />
     <link rel="stylesheet" href="styles/select.css" />
     <script src="js/theme.js"></script>
@@ -30,7 +31,7 @@
       </header>
 
       <nav class="sidebar" id="sidebar" aria-label="Sections" data-i18n-aria-label="nav.label">
-        <p class="nav-group" data-i18n="nav.group.features">Workspace</p>
+        <button type="button" class="nav-group" aria-expanded="true" data-i18n="nav.group.features">Workspace</button>
         <button type="button" class="nav-item" data-page="translate" aria-current="page">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h9M8.5 5v2c0 3.4-2 6.2-5 7.8" /><path d="M6 9.6c1.5 2.6 4 4.2 7 5" /><path d="M13 20l3.6-9 3.6 9M14.4 17.4h4.4" /></svg>
           <span data-i18n="nav.translate">Translate text</span>
@@ -51,7 +52,29 @@
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
           <span data-i18n="nav.history">History</span>
         </button>
-        <p class="nav-group" data-i18n="nav.group.settings">Settings</p>
+        <button type="button" class="nav-item pro-nav" data-page="pro"><span>Glossy</span><strong>Pro</strong></button>
+        <button type="button" class="nav-group" aria-expanded="true" id="proGroup" data-i18n="pro.workspace" hidden>Pro workspace</button>
+        <button type="button" class="nav-item" data-page="glossary" id="proWorkspace" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+          <span data-i18n="glossary.title">Terminology</span>
+        </button>
+        <button type="button" class="nav-item" data-page="app-profiles" id="proProfilesNav" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M8 9v11"/></svg>
+          <span data-i18n="profiles.title">App profiles</span>
+        </button>
+        <button type="button" class="nav-item" data-page="compare" id="proCompareNav" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h7v14H3zM14 5h7v14h-7z"/></svg>
+          <span data-i18n="compare.title">Compare</span>
+        </button>
+        <button type="button" class="nav-item" data-page="ai-enhance" id="proAiNav" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-9zM19 2v6M16 5h6"/></svg>
+          <span data-i18n="ai.title">LLM translation</span>
+        </button>
+        <button type="button" class="nav-item" data-page="document" id="proDocumentNav" hidden>
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5"/></svg>
+          <span data-i18n="panel.document">Document translation</span>
+        </button>
+        <button type="button" class="nav-group" aria-expanded="true" data-i18n="nav.group.settings">Settings</button>
         <button type="button" class="nav-item" data-page="general">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h7.5M17 7.5h3M4 16.5h4M13 16.5h7" /><circle cx="14.2" cy="7.5" r="2.2" /><circle cx="10.2" cy="16.5" r="2.2" /></svg>
           <span data-i18n="nav.general">General</span>
@@ -72,7 +95,7 @@
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 100 17c1.3 0 2-.8 2-1.7 0-1.7-1.7-1.7-1.7-3.1 0-1.2.9-2.1 2.2-2.1h1.6c1.9 0 3.1-1.3 3.1-3.1A8.3 8.3 0 0012 3.5z" /><circle cx="8.6" cy="10.2" r="1" /><circle cx="12" cy="7.6" r="1" /><circle cx="15.4" cy="9.6" r="1" /></svg>
           <span data-i18n="nav.appearance">Appearance</span>
         </button>
-        <p class="nav-group" data-i18n="nav.group.system">Manage</p>
+        <button type="button" class="nav-group" aria-expanded="true" data-i18n="nav.group.system">Manage</button>
         <button type="button" class="nav-item" data-page="resources">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v3.5A1.5 1.5 0 005.5 19h13a1.5 1.5 0 001.5-1.5V14" /><path d="M12 4v9.5" /><path d="M8.6 10.2l3.4 3.3 3.4-3.3" /></svg>
           <span data-i18n="nav.resources">Downloads</span>
@@ -202,13 +225,9 @@
           </section>
         </section>
         <section class="page" id="page-document" hidden>
-          <section class="panel">
+          <section class="panel" id="documentPanel">
             <h2 data-i18n="panel.document">Document translation</h2>
-            <p class="hint" data-i18n="document.soon">Document translation is still being built. Nothing is translated yet and every request is refused until it is finished.</p>
-          </section>
-          <section class="panel" id="documentPanel" hidden>
-            <h2 data-i18n="panel.document">Document translation</h2>
-            <p class="hint" data-i18n="document.panelHint">Choose a file and Glossy translates it whole: a plain text file, a Markdown file, a subtitle file, a PDF or a Word document. The result is saved into the folder you choose. Nothing else changes — a heading stays a heading, code stays code, a subtitle keeps its timings, and a Word document keeps its styles, its tables and its pictures. A PDF is read into plain text, and a scanned one holds no text to read.</p>
+            <p class="hint" data-i18n="document.panelHint">Upload your file to Baidu to check the character count before translating.</p>
             <div class="dropzone" id="documentDrop">
               <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 16V4" />
@@ -216,55 +235,27 @@
                 <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
               </svg>
               <p class="dropzone-title" data-i18n="document.dropTitle">Drop a file here</p>
-              <p class="hint" data-i18n="document.dropTypes">Plain text, Markdown, subtitles (.srt), PDF or Word (.docx)</p>
-              <button type="button" id="documentPick" class="ghost" data-i18n="document.pick">Choose a file…</button>
-              <input type="file" id="documentFile" accept=".txt,.text,.md,.markdown,.srt,.pdf,.docx" hidden />
+              <p class="hint" data-i18n="document.dropTypes">Word · PDF · Excel · PowerPoint · TXT · HTML · XML</p>
+              <button type="button" id="documentPick" class="ghost glossary-primary" data-i18n="document.pick">Choose a file…</button>
+              <input type="file" id="documentFile" accept=".txt,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.xml,.html,.htm" hidden />
             </div>
             <div class="langbar" id="documentLangbar">
-              <select class="lang-select" id="documentFrom" data-i18n-title="popup.sourceLang" title="Source language"></select>
+              <select class="lang-select" id="documentFrom" data-i18n-title="popup.sourceLang" data-i18n-aria-label="popup.sourceLang" title="Source language"></select>
               <button class="lang-swap" id="documentSwap" type="button" data-i18n-title="popup.swap" title="Swap languages" aria-label="Swap languages">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4 8h13M14 5l3 3-3 3" />
                   <path d="M20 16H7M10 13l-3 3 3 3" />
                 </svg>
               </button>
-              <select class="lang-select" id="documentTo" data-i18n-title="popup.targetLang" title="Target language"></select>
+              <select class="lang-select" id="documentTo" data-i18n-aria-label="popup.targetLang" data-i18n-title="popup.targetLang" title="Target language"></select>
             </div>
-            <details class="advanced" id="documentAdvanced">
-              <summary data-i18n="document.advanced">Advanced settings</summary>
-              <div class="options">
-                <label class="check">
-                  <input type="checkbox" id="documentSkipPlain" />
-                  <span data-i18n="document.skipPlain">Leave the pieces that hold no letters as they are</span>
-                </label>
-                <label class="check">
-                  <input type="checkbox" id="documentAutoSave" />
-                  <span data-i18n="document.autoSave">Save the translation as soon as it is finished</span>
-                </label>
-                <div class="field">
-                  <label for="documentSegmentLimit" data-i18n="document.segmentLimit">Longest piece sent in one request</label>
-                  <input type="number" id="documentSegmentLimit" min="200" max="1500" step="50" />
-                </div>
-              </div>
-            </details>
-            <div class="field">
-              <span class="field-label" data-i18n="document.saveTo">Save the translation into</span>
-              <div class="document-folder">
-                <span class="path" id="documentFolder"></span>
-                <button type="button" id="documentFolderChange" class="ghost" data-i18n="document.changeFolder">Change…</button>
-              </div>
+            <div class="doc-selection" id="docSelection" hidden>
+              <div><strong id="docName"></strong><p class="hint" id="documentState" role="status"></p></div>
+              <button type="button" class="ghost" id="docClear" data-i18n="document.clear">Remove</button>
             </div>
-            <div class="demo-actions">
-              <button type="button" id="documentRun" class="ghost" data-i18n="document.start" disabled>Translate the file</button>
-              <button type="button" id="documentCancel" class="ghost" data-i18n="document.cancel" hidden>Cancel</button>
-              <button type="button" id="documentSave" class="ghost" data-i18n="document.save" hidden>Save the translation</button>
-            </div>
-            <p class="hint" id="documentState" data-i18n="document.nothing">No file chosen yet.</p>
-            <p class="hint" id="documentSample" hidden></p>
-            <div class="progress" id="documentProgress" hidden aria-hidden="true">
-              <div class="progress-bar" id="documentProgressBar"></div>
-            </div>
-            <pre class="document-preview" id="documentPreview" hidden></pre>
+            <button type="button" class="ghost" id="docCredit"></button>
+            <p id="docProgress" class="hint" role="status"></p>
+            <button type="button" id="documentRun" class="ghost glossary-primary" disabled>Upload and count characters</button>
           </section>
         </section>
         <section class="page" id="page-general" hidden>
@@ -732,6 +723,51 @@
         <section class="page" id="page-collection" hidden>
           <section class="panel" id="collectionPanel"></section>
         </section>
+        <section class="page" id="page-pro" hidden>
+          <section class="panel" id="proPanel"></section>
+          <section class="panel" id="creditPanel" hidden>
+            <div class="credit-heading">
+              <h2 id="creditTitle"></h2>
+              <button type="button" class="ghost" id="creditRefresh"></button>
+            </div>
+            <p class="hint" id="creditHint"></p>
+            <div id="creditTotals" hidden>
+              <div class="credit-grid">
+                <div><span id="textCreditName"></span><strong id="textCreditLeft"></strong><small id="textCreditDaily"></small></div>
+                <div><span id="docCreditName"></span><strong id="docCreditLeft"></strong><small id="docCreditDaily"></small></div>
+              </div>
+              <p class="hint" id="creditReset"></p>
+            </div>
+            <div class="demo-actions">
+              <input id="creditCode" type="password" autocomplete="off" spellcheck="false" maxlength="64" />
+              <button type="button" class="ghost glossary-primary" id="creditSubmit"></button>
+            </div>
+            <p class="hint" id="creditNote" role="status"></p>
+            <section id="creditDevices" hidden>
+              <div><h3 id="creditDeviceTitle"></h3><p class="hint" id="creditSeats"></p></div>
+              <button type="button" class="ghost" id="creditRelease"></button>
+            </section>
+            <section id="creditHistory" hidden>
+              <div class="credit-heading"><h3 id="creditHistoryTitle"></h3><span class="hint" id="creditHistoryCount"></span></div>
+              <p class="hint" id="creditEmpty"></p>
+              <ol id="creditRows"></ol>
+              <button type="button" class="ghost" id="creditMore"></button>
+            </section>
+          </section>
+          <section class="panel" id="proManagement" hidden></section>
+        </section>
+        <section class="page" id="page-ai-enhance" hidden>
+          <section class="panel" id="aiEnhancePanel"></section>
+        </section>
+        <section class="page" id="page-compare" hidden>
+          <section class="panel" id="comparePanel"></section>
+        </section>
+        <section class="page" id="page-app-profiles" hidden>
+          <section class="panel" id="appProfilesPanel"></section>
+        </section>
+        <section class="page" id="page-glossary" hidden>
+          <section class="panel" id="glossaryPanel" hidden></section>
+        </section>
         <section class="page" id="page-vocabulary" hidden>
           <section class="panel">
             <h2 data-i18n="panel.vocabulary">Wordbook</h2>
@@ -1155,6 +1191,12 @@
     <script src="js/atom-model.js"></script>
     <script src="js/element-art.js"></script>
     <script src="js/local-api.js"></script>
+    <script src="js/app-profiles.js"></script>
+    <script src="js/compare.js"></script>
+    <script src="js/ai-enhance.js"></script>
+    <script src="js/pro-credit.js"></script>
+    <script src="js/pro.js"></script>
+    <script src="js/glossary.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

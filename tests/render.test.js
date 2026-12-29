@@ -66,6 +66,31 @@ test("the module exports the render helpers the windows rely on", () => {
   }
 });
 
+test("terminology status and failures use user-facing localized text", () => {
+  const node = target();
+  Glossy.render.result(node, { kind: "sentence", translation: "接口可用。", glossaryApplied: 2 });
+  assert.equal(findByClass(node, "foot glossary-applied").textContent, "Terminology applied · 2 rules");
+  const absent = target(); Glossy.render.result(absent, { kind: "sentence", translation: "plain" });
+  assert.equal(findByClass(absent, "foot glossary-applied"), null);
+  assert.match(Glossy.errorMessage(new Error("glossary_not_followed")), /did not preserve/);
+});
+
+test("unsupported sentence terminology is a bottom note and preserves the ordinary answer", () => {
+  const node = target();
+  Glossy.render.result(node, {
+    kind: "sentence", sourceText: "The API is available.", translation: "该接口可用。",
+    provider: "baidu", glossarySkipped: true,
+    notice: { code: "update_available", minVersion: "5.0.1" },
+  });
+  assert.equal(findByClass(node, "translation").textContent, "该接口可用。");
+  const note = findByClass(node, "foot glossary-skipped");
+  assert.match(note.textContent, /Translated normally/);
+  assert.equal(node.childNodes.at(-1), note);
+  const ordinary = target();
+  Glossy.render.result(ordinary, { kind: "sentence", translation: "普通译文" });
+  assert.equal(findByClass(ordinary, "foot glossary-skipped"), null);
+});
+
 test("the language code list is non-empty, unique and excludes auto", () => {
   const codes = Array.from(Glossy.languageCodes);
   assert.ok(codes.length >= 20);

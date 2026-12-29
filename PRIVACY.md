@@ -4,6 +4,8 @@
 
 ## English
 
+With history enabled, successful LLM and comparison translations are stored locally with the source text. Document history keeps the file name and job ID, but no file content. Windows protects the query ticket and download URL for the current login. The shared credit ledger matches document activity using a random job ID and stores no filenames or download links. Opening a link passes it to your default browser, which may retain its own history.
+
 Timed copy collection is off by default. When explicitly enabled for 1, 5 or 15 minutes, Glossy samples clipboard text from other applications and appends accepted copies to the local collection. Pausing does not extend the deadline. Text stays in memory and is not automatically translated or uploaded. Unknown sources and internal copies are skipped.
 
 Collected passages and their undo history stay in process memory until the app exits. Appending, reordering and organizing passages do not submit them for translation. Translate all submits the combined text to the selected service.
@@ -56,6 +58,8 @@ The services above receive what they are sent under their own privacy policies.
 <a id="zh-cn"></a>
 
 ## 中文
+
+开启历史记录后，大模型和多服务对比的原文与成功译文会保存在本机。文档历史保留文件名和任务编号，不保存文件内容。查询凭证和下载链接由 Windows 按当前登录用户加密。云端额度明细通过随机任务编号关联文档，不保存文件名或下载链接。打开译文链接时，默认浏览器可能另行保留访问记录。
 
 限时复制收集默认关闭。主动开启 1、5 或 15 分钟会话后，Glossy 检查其他应用的剪贴板文字，将通过来源过滤的内容追加到本地片段列表。暂停不延长截止时间，内容仅存于内存，不自动翻译或上传。来源不确定及应用内部复制会跳过。
 

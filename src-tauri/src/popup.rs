@@ -214,6 +214,10 @@ pub struct SelectionPayload {
     /// which the shortcut does. A selection made with the mouse only asks for
     /// the badge, and the click on it asks for the translation.
     pub immediate: bool,
+    pub profile: Option<String>,
+    pub service: Option<String>,
+    pub source_lang: Option<String>,
+    pub target_lang: Option<String>,
 }
 
 fn popup_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -291,17 +295,33 @@ pub fn reveal(
     context: Option<String>,
     anchor: (f64, f64),
     immediate: bool,
+    profile: Option<crate::app_profiles::Scoped>,
 ) {
     let Some(window) = popup_window(app) else {
         return;
     };
     state.set_anchor(anchor);
+    let name = profile.as_ref().map(|p| p.name.clone());
+    let service = Some(
+        profile
+            .as_ref()
+            .map_or_else(|| state.settings().service(), |p| p.settings.service())
+            .id()
+            .into(),
+    );
+    let source_lang = profile.as_ref().and_then(|p| p.source.clone());
+    let target_lang = profile.as_ref().and_then(|p| p.target.clone());
+    state.set_popup_profile(profile);
     let _ = window.emit(
         "glossy://selection",
         SelectionPayload {
             text,
             context,
             immediate,
+            profile: name,
+            service,
+            source_lang,
+            target_lang,
         },
     );
 }
@@ -315,6 +335,10 @@ pub fn reveal(
 #[serde(rename_all = "camelCase")]
 pub struct RecognizedPayload {
     pub text: String,
+    pub profile: Option<String>,
+    pub service: Option<String>,
+    pub source_lang: Option<String>,
+    pub target_lang: Option<String>,
 }
 
 /// Tells the card that a screenshot has been read, and stops there.
@@ -324,11 +348,27 @@ pub struct RecognizedPayload {
 /// text that was read, and the one button on it starts a provider. Dragging a
 /// rectangle is a request to read it, not to spend the day's characters on
 /// whatever happened to be inside it.
-pub fn reveal_recognized(app: &AppHandle, _state: &AppState, text: String) {
+pub fn reveal_recognized(app: &AppHandle, state: &AppState, text: String) {
     let Some(window) = popup_window(app) else {
         return;
     };
-    let _ = window.emit("glossy://recognized", RecognizedPayload { text });
+    let profile = state.popup_profile();
+    let _ = window.emit(
+        "glossy://recognized",
+        RecognizedPayload {
+            text,
+            profile: profile.as_ref().map(|p| p.name.clone()),
+            source_lang: profile.as_ref().and_then(|p| p.source.clone()),
+            target_lang: profile.as_ref().and_then(|p| p.target.clone()),
+            service: Some(
+                state
+                    .popup_profile()
+                    .map_or_else(|| state.settings().service(), |p| p.settings.service())
+                    .id()
+                    .into(),
+            ),
+        },
+    );
 }
 
 /// Shows a card that says why there is no translation, where the pointer is.
@@ -370,6 +410,7 @@ pub fn reveal_result(
     let Some(window) = popup_window(app) else {
         return;
     };
+    state.set_popup_profile(None);
     state.set_anchor(anchor);
     let _ = window.emit("glossy://result", StoredPayload { result, history_id });
 }

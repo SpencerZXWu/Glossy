@@ -170,19 +170,7 @@
     documentFrom: $("documentFrom"),
     documentTo: $("documentTo"),
     documentSwap: $("documentSwap"),
-    documentSkipPlain: $("documentSkipPlain"),
-    documentAutoSave: $("documentAutoSave"),
-    documentSegmentLimit: $("documentSegmentLimit"),
-    documentFolder: $("documentFolder"),
-    documentFolderChange: $("documentFolderChange"),
-    documentRun: $("documentRun"),
-    documentCancel: $("documentCancel"),
-    documentSave: $("documentSave"),
     documentState: $("documentState"),
-    documentSample: $("documentSample"),
-    documentProgress: $("documentProgress"),
-    documentProgressBar: $("documentProgressBar"),
-    documentPreview: $("documentPreview"),
     checkUpdates: $("checkUpdates"),
     updateCheck: $("updateCheck"),
     updateInstall: $("updateInstall"),
@@ -289,6 +277,10 @@
   const AUTO = "auto";
 
   let settings = null;
+  const appProfiles = Glossy.appProfiles.mount($("appProfilesPanel"), () => settings);
+  const comparePanel = Glossy.compare.mount($("comparePanel"), () => settings);
+  const aiEnhance = Glossy.aiEnhance.mount($("aiEnhancePanel"), () => settings);
+  const proPanel = Glossy.pro.mount({ overview: $("proPanel"), editor: $("glossaryPanel"), management: $("proManagement"), group: $("proGroup"), workspace: $("proWorkspace"), glossary: () => settings?.glossary, navigate: showPage, profilesNav: $("proProfilesNav"), setProfiles: appProfiles.setAvailable });
   const localApiPanel = Glossy.localApi.mount($("localApiPanel"));
   let saveTimer = 0;
   /** True while a change was made but not written to the settings file yet. */
@@ -407,6 +399,7 @@
   /** The words and sentences the user kept, newest first. */
   let vocabulary = [];
   let collectionPanel = null;
+  let glossaryPanel = null;
   /** Kept entries whose translation the self-test has already given away. */
   const revealedWords = new Set();
   /** `"mica"` once the backend reports a backdrop behind the window. */
@@ -2225,7 +2218,12 @@
         "",
       ),
     );
+    // Profiles distinguish full paths, but the exclusion list matches filenames.
+    const seenNames = new Set();
     apps.forEach((app) => {
+      const key = app.name.toLowerCase();
+      if (seenNames.has(key)) return;
+      seenNames.add(key);
       const title = String(app.title || "").trim();
       const label = title ? app.name + " · " + (title.length > 48 ? title.slice(0, 48) + "…" : title) : app.name;
       els.ignoredRunning.appendChild(new Option(label, app.name));
@@ -2275,8 +2273,13 @@
 
   /** Re-applies the interface language to everything the script writes itself. */
   function applyLanguage() {
+    comparePanel.relabel();
+    aiEnhance.relabel();
+    appProfiles.relabel();
+    proPanel.relabel();
     localApiPanel.relabel();
     collectionPanel?.relabel();
+    glossaryPanel?.relabel();
     if (paramsDraft) validateChatParams();
     Glossy.i18n.apply(document);
     syncShortcutHints();
@@ -2329,7 +2332,10 @@
 
   function drawSettings(next) {
     settings = next;
+    drawDocAction();
     localApiPanel.sync(next);
+    glossaryPanel?.sync(next.glossary);
+    proPanel.relabel();
     // What is on screen now is what is stored, so nothing here is waiting to be
     // written back any more.
     pickedService = false;
@@ -2736,8 +2742,8 @@
    * A code the shared list never had (a language the provider detected) is kept
    * as an extra entry, because it did not come from the menu.
    */
-  function fillLanguageSelect(select, selected, withAuto) {
-    const codes = Glossy.languagesFor(els.service.value);
+  function fillLanguageSelect(select, selected, withAuto, service = els.service.value) {
+    const codes = Glossy.languagesFor(service);
     if (
       selected &&
       selected !== AUTO &&
@@ -3399,258 +3405,185 @@
     renderOfflinePack(event && event.payload);
   });
 
-  // A whole file: the page picks it, the backend splits and translates it, and
-  // every piece it finishes arrives on `glossy://document`.
-
-  /** The choices of this page, kept so the next file finds them again. */
+  // Only the explicit quote action sends the file to Baidu.
   const DOCUMENT_KEY = "glossy.document";
-  /** The piece limit the backend takes, and the one it uses by default. */
-  const DOCUMENT_LIMIT = { min: 200, max: 1500, fallback: 1500 };
-
-  function documentChoices() {
-    return {
-      from: els.documentFrom.value,
-      to: els.documentTo.value,
-      skipPlain: els.documentSkipPlain.checked,
-      autoSave: els.documentAutoSave.checked,
-      limit: documentLimit(),
-      folder: els.documentFolder.dataset.path || "",
-    };
-  }
-
-  function rememberDocument() {
-    try {
-      localStorage.setItem(DOCUMENT_KEY, JSON.stringify(documentChoices()));
-    } catch (error) {
-      // Without storage the choices still hold for this window.
-    }
-  }
-
-  /** The piece limit the page asks for, kept inside what the backend takes. */
-  function documentLimit() {
-    const value = Number(els.documentSegmentLimit.value) || DOCUMENT_LIMIT.fallback;
-    return Math.min(Math.max(value, DOCUMENT_LIMIT.min), DOCUMENT_LIMIT.max);
-  }
-
-  /** The folder translations are written into; the backend defaults to the
-      Desktop, and says so here until another one is picked. */
-  function showDocumentFolder() {
-    els.documentFolder.textContent =
-      els.documentFolder.dataset.path || Glossy.i18n.t("document.folderDefault");
-  }
-
-  /** Reads back what this page was left with, once the settings are known. */
   function setupDocumentPage() {
-    let stored = {};
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(DOCUMENT_KEY)); } catch {}
+    refreshDocumentLanguages(saved?.from, saved?.to);
+    drawDocAction();
+  }
+  function refreshDocumentLanguages(from, to) {
+    fillLanguageSelect(els.documentFrom, from || els.documentFrom.value || AUTO, true, "cloud-baidu");
+    fillLanguageSelect(els.documentTo, to || els.documentTo.value || els.targetLang.value, false, "cloud-baidu");
+    els.documentSwap.setAttribute("aria-label", Glossy.i18n.t("popup.swap"));
+  }
+  function rememberDocument() {
+    resetDocAction();
     try {
-      stored = JSON.parse(localStorage.getItem(DOCUMENT_KEY) || "{}") || {};
-    } catch (error) {
-      stored = {};
-    }
-    fillLanguageSelect(els.documentFrom, stored.from || AUTO, true);
-    fillLanguageSelect(els.documentTo, stored.to || els.targetLang.value, false);
-    els.documentSkipPlain.checked = stored.skipPlain !== false;
-    els.documentAutoSave.checked = stored.autoSave === true;
-    els.documentSegmentLimit.value = stored.limit || DOCUMENT_LIMIT.fallback;
-    els.documentFolder.dataset.path = stored.folder || "";
-    showDocumentFolder();
+      localStorage.setItem(DOCUMENT_KEY, JSON.stringify({ from: els.documentFrom.value, to: els.documentTo.value }));
+    } catch {}
   }
-
-  /** The lists follow the engine, the way the lists of the popup do. */
-  function refreshDocumentLanguages() {
-    fillLanguageSelect(els.documentFrom, els.documentFrom.value || AUTO, true);
-    fillLanguageSelect(els.documentTo, els.documentTo.value || els.targetLang.value, false);
-  }
-
-  /** The bytes of a picked file as base64, so the backend can decode an older
-   * encoding instead of being handed text that is already broken. */
-  async function base64Of(file) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = "";
-    // In chunks, because a spread of the whole array would overflow the stack
-    // on a long document.
-    for (let index = 0; index < bytes.length; index += 0x8000) {
-      binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-    }
-    return btoa(binary);
-  }
-
-  /** The line under the buttons, and the bar above the preview. */
-  function showDocumentState(message, tone) {
-    els.documentState.textContent = message || "";
-    els.documentState.dataset.tone = tone || "";
-  }
-
-  function showDocumentProgress(done, total) {
-    const running = total > 0;
-    els.documentProgress.hidden = !running;
-    if (!running) return;
-    const percent = Math.round((done / total) * 100);
-    els.documentProgressBar.style.width = `${percent}%`;
-  }
-
-  function forgetDocument(open) {
-    els.documentRun.disabled = !open;
-    els.documentCancel.hidden = true;
-    els.documentSave.hidden = true;
-    els.documentSample.hidden = true;
-    els.documentPreview.hidden = true;
-    els.documentPreview.textContent = "";
-    showDocumentProgress(0, 0);
-  }
-
-  async function openDocument(file) {
-    try {
-      const info = await Glossy.invoke("document_open", {
-        name: file.name,
-        data: await base64Of(file),
-        segmentChars: documentLimit(),
-        skipPlainParts: els.documentSkipPlain.checked,
-      });
-      forgetDocument(true);
-      showDocumentState(
-        Glossy.i18n.t("document.picked", info.name, info.segments, info.chars),
-      );
-      els.documentSample.textContent = info.sample;
-      els.documentSample.hidden = !info.sample;
-    } catch (error) {
-      forgetDocument(false);
-      showDocumentState(Glossy.errorMessage(error), "bad");
-    }
-  }
-
-  /** Writes the finished translation where the page says, by hand or by itself
-      as soon as the file is done. */
-  async function saveDocument() {
-    try {
-      const path = await Glossy.invoke("document_save", {
-        directory: els.documentFolder.dataset.path || null,
-      });
-      showToast(Glossy.i18n.t("document.saved", path));
-    } catch (error) {
-      showToast(Glossy.errorMessage(error));
-    }
-  }
-
-  els.documentPick.addEventListener("click", () => els.documentFile.click());
-  els.documentFile.addEventListener("change", () => {
-    const file = els.documentFile.files && els.documentFile.files[0];
-    // Clearing the input lets the same file be picked twice in a row.
-    els.documentFile.value = "";
-    if (file) openDocument(file);
-  });
-
-  els.documentDrop.addEventListener("dragover", (event) => {
-    // Without this the file is handed to the webview instead of to the page.
-    event.preventDefault();
-    els.documentDrop.dataset.dragging = "true";
-  });
-  els.documentDrop.addEventListener("dragleave", () => {
-    delete els.documentDrop.dataset.dragging;
-  });
-  els.documentDrop.addEventListener("drop", (event) => {
-    event.preventDefault();
-    delete els.documentDrop.dataset.dragging;
-    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-    if (file) openDocument(file);
-    else showDocumentState(Glossy.i18n.t("document.dropUnsupported"), "bad");
-  });
-
-  // A file dropped anywhere else would otherwise make the window leave the app
-  // to show the file itself.
-  ["dragover", "drop"].forEach((type) =>
-    window.addEventListener(type, (event) => event.preventDefault()),
-  );
-
-  els.documentSwap.addEventListener("click", () => {
-    const from = els.documentFrom.value;
-    // There is nothing to swap "detect it" with: a file is not translated into
-    // a language that still has to be looked up.
-    if (from === AUTO) return;
-    const to = els.documentTo.value;
-    fillLanguageSelect(els.documentFrom, to, true);
-    fillLanguageSelect(els.documentTo, from, false);
+  els.documentFrom.onchange = els.documentTo.onchange = rememberDocument;
+  els.documentSwap.onclick = () => {
+    const from = els.documentFrom.value, to = els.documentTo.value;
+    refreshDocumentLanguages(to, from === AUTO ? (to === "en" ? "zh-CN" : "en") : from);
     rememberDocument();
-  });
-
-  [
-    "documentFrom",
-    "documentTo",
-    "documentSkipPlain",
-    "documentAutoSave",
-    "documentSegmentLimit",
-  ].forEach((name) =>
-    els[name].addEventListener("change", () => {
-      els.documentSegmentLimit.value = documentLimit();
-      rememberDocument();
-    }),
-  );
-
-  els.documentFolderChange.addEventListener("click", async () => {
+  };
+  let currentFile = null;
+  const docText = (zh, en) => Glossy.i18n.language() === "zh" ? zh : en;
+  let docJob = {};
+  function resetDocAction() {
+    docJob = {};
+    drawDocAction();
+  }
+  function drawDocAction() {
+    const t = docText, button = $("documentRun");
+    $("docCredit").textContent=t("个人额度","Cloud credits");
+    $("docCredit").hidden=!!currentFile;
+    const blocked = settings?.service === "offline" ? t("请切换到在线服务后再翻译文档。", "Switch to an online service to translate documents.")
+      : currentFile && (!currentFile.size || currentFile.size > 3145728) ? t("请选择非空文件，大小不超过 3 MiB。", "Choose a non-empty file up to 3 MiB.")
+      : els.documentFrom.value === els.documentTo.value ? t("请选择不同的语言。", "Select different languages.") : "";
+    $("docProgress").textContent = blocked || docJob.note || "";
+    for (const control of [els.documentFrom, els.documentTo, els.documentSwap, els.documentPick, $("docClear")]) control.disabled = !!docJob.busy;
+    button.disabled = !!blocked || !currentFile || !!docJob.busy || !!docJob.stop;
+    button.textContent = docJob.ready ? t("下载译文", "Download translation")
+      : docJob.task || docJob.poll ? t("查询进度", "Check status")
+      : docJob.stop ? t("提交状态未知", "Submission unconfirmed")
+      : docJob.quote ? t("确认翻译", "Confirm translation")
+      : Glossy.i18n.t("document.pending");
+  }
+  $("docCredit").onclick = () => Glossy.credit.open();
+  $("documentRun").onclick = async () => {
+    const job = docJob, t = docText;
+    if ($("documentRun").disabled || job.busy || !currentFile) return;
+    const from = els.documentFrom.value, to = els.documentTo.value;
+    const call = (action, id = "", content = "") => Glossy.invoke("document_baidu", {
+      action, from, to, id, content, name: currentFile.name,
+    });
+    job.busy = true;
+    drawDocAction();
     try {
-      const folder = await Glossy.invoke("document_pick_directory");
-      // An empty answer means the picker was dismissed, which changes nothing.
-      if (!folder) return;
-      els.documentFolder.dataset.path = folder;
-      showDocumentFolder();
-      rememberDocument();
+      if (job.ready) {
+        try {
+          await Glossy.invoke("open_document_download");
+          job.note = t("已请求打开浏览器。如未开始下载，请再次点击。", "Check your browser. Click again if the download did not start.");
+        } catch {
+          job.note = t("无法打开浏览器，请检查默认浏览器设置后重试。", "Check your default browser settings and try again.");
+        }
+        return;
+      }
+      if (job.quote) {
+        job.note = t("正在提交翻译…", "Submitting translation…");
+        job.stop = true; // Unknown submission outcome must never trigger automatic resubmission.
+        drawDocAction();
+        job.task = (await call("translate", job.quote)).id;
+        job.stop = false;
+        job.quote = null;
+      } else if (!job.task && !job.poll) {
+        job.note = t("正在上传文件…", "Uploading…");
+        drawDocAction();
+        const bytes = await localData(currentFile);
+        if (job !== docJob) return;
+        job.poll = (await call("upload", "", bytes)).id;
+      }
+      for (let attempt = 0; attempt < 30; attempt++) {
+        if (job !== docJob) return;
+        job.note = job.task ? t("正在翻译，离开或移除文件不会取消百度任务。", "Translating. Removing the file will not cancel the Baidu job.") : t("正在统计字数…", "Counting characters…");
+        drawDocAction();
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (job !== docJob) return;
+        const result = job.task ? await call("result", job.task) : await call("quote", job.poll);
+        if (result.pending) continue;
+        if (job.task) {
+          job.ready = result.ready;
+          job.note = t("译文已生成，请及时下载。", "Translation ready. Download it soon.");
+        } else {
+          if (result.amount !== 0 || !Number.isSafeInteger(result.chars) || result.chars <= 0) throw "ai.quota";
+          job.quote = job.poll;
+          job.poll = null;
+          job.note = t("本次将扣减文档额度 ", "Document credits required: ") + result.chars.toLocaleString() + t(" 字。", " characters.");
+        }
+        return;
+      }
+      job.note = t("任务仍在处理中，稍后可继续查询。", "Still processing. Check again later.");
     } catch (error) {
-      showToast(Glossy.errorMessage(error));
+      const code = String(error);
+      documentError(job, code);
+    } finally {
+      job.busy = false;
+      if (job === docJob) drawDocAction();
     }
-  });
-
-  els.documentRun.addEventListener("click", async () => {
-    els.documentRun.disabled = true;
-    els.documentCancel.hidden = false;
-    els.documentPreview.hidden = true;
-    els.documentSave.hidden = true;
-    // The language picked on this page answers; the one left to "detect it"
-    // falls back to the pair the settings hold.
-    const source = els.documentFrom.value;
-    const target = els.documentTo.value;
-    try {
-      await Glossy.invoke("document_start", {
-        source: source === AUTO ? null : source,
-        target: target || null,
-      });
-    } catch (error) {
-      forgetDocument(false);
-      showDocumentState(Glossy.errorMessage(error), "bad");
-    }
-  });
-
-  els.documentCancel.addEventListener("click", () => {
-    Glossy.invoke("document_cancel").catch(() => {});
-  });
-
-  els.documentSave.addEventListener("click", () => saveDocument());
-
-  Glossy.listen("glossy://document", (event) => {
-    const progress = (event && event.payload) || {};
-    const done = Number(progress.done) || 0;
-    const total = Number(progress.total) || 0;
-    if (progress.state === "progress") {
-      showDocumentProgress(done, total);
-      showDocumentState(Glossy.i18n.t("document.working", done, total));
+  };
+  function documentError(job, code) {
+    const t = docText;
+    const provider = /^ai\.baidu\.(\d{4,8})$/.exec(code)?.[1];
+    if (code==="ai.docFailed") {
+      job.task=null;
+      job.note=t("文档翻译失败，个人额度已退回。","Translation failed. Document credits returned.");
       return;
     }
-    els.documentCancel.hidden = true;
-    els.documentRun.disabled = false;
-    showDocumentProgress(done, total);
-    if (progress.state === "done") {
-      showDocumentState(Glossy.i18n.t("document.done", done), "ok");
-      els.documentPreview.textContent = progress.preview || "";
-      els.documentPreview.hidden = !progress.preview;
-      els.documentSave.hidden = false;
-      if (els.documentAutoSave.checked) saveDocument();
+    const credit = Glossy.credit.explanation(code);
+    if (credit || provider || code === "ai.quota" || code === "ai.disabled") job.stop = false;
+    if (["20100","20101","70205"].includes(provider)) job.quote = job.poll = job.task = null;
+    const reason = {
+      10001: t("文件信息不完整，请重新选择文件。","Reselect the file. Some details are missing."),
+      10004: t("请求过于频繁，请稍后再试。","Too many requests. Try again later."),
+      20100: t("字数统计已过期，请重新上传。","Character count expired. Upload again."),
+      20101: t("任务已过期。","This task has expired."),
+      20102: t("文件格式不受支持。","Unsupported file format."),
+      20105: t("请先解除文档密码保护。","Remove document password protection first."),
+      70207: t("没有找到文字，请尝试截图翻译。","No text found. Try screenshot translation."),
+    };
+    job.note = credit || (provider ? (reason[provider] || t("文档处理失败。","Document processing failed.")) + " (Baidu " + provider + ")"
+      : code === "ai.quota" ? t("文档额度不足或无法核实，未提交翻译。", "Unable to verify available credits. Translation not submitted.")
+      : code === "ai.disabled" ? t("文档翻译暂未开放。", "Document translation is not enabled.")
+      : job.stop ? t("暂时无法确认是否提交成功。请先查看个人额度记录，避免重复提交。", "Submission unconfirmed. Check your credit history before trying again.")
+      : t("暂时无法处理文档，请稍后再试。","Unable to process the document. Try again later."));
+  }
+  function resetDocument() {
+    currentFile = null;
+    resetDocAction();
+    $("docSelection").hidden = true;
+    $("docName").textContent = els.documentState.textContent = "";
+    delete els.documentDrop.dataset.selected;
+  }
+  function localData(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reader.onabort = () => reject(new Error("document.unreadable"));
+      reader.readAsDataURL(file);
+    });
+  }
+  function openDocument(file) {
+    if (!file || docJob.busy) return;
+    resetDocument();
+    $("docSelection").hidden = false;
+    const ext = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
+    $("docName").textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KiB";
+    if (!ext || !els.documentFile.accept.split(",").includes(ext)) {
+      els.documentState.textContent = Glossy.i18n.t("document.format54");
       return;
     }
-    if (progress.state === "cancelled") {
-      showDocumentState(Glossy.i18n.t("document.cancelled", done, total));
-      return;
-    }
-    showDocumentState(Glossy.i18n.t("document.failed", progress.message || ""), "bad");
-  });
+    currentFile = file;
+    els.documentDrop.dataset.selected = "true";
+    drawDocAction();
+  }
+  $("docClear").onclick = resetDocument;
+  els.documentPick.onclick = () => els.documentFile.click();
+  els.documentFile.onchange = () => {
+    const file = els.documentFile.files[0];
+    if (file) openDocument(file);
+    els.documentFile.value = "";
+  };
+  for (const type of ["dragover", "drop"]) window.addEventListener(type, event => event.preventDefault());
+  els.documentDrop.ondragover = () => { els.documentDrop.dataset.dragging = "true"; };
+  els.documentDrop.ondragleave = () => { delete els.documentDrop.dataset.dragging; };
+  els.documentDrop.ondrop = event => {
+    delete els.documentDrop.dataset.dragging;
+    openDocument(event.dataTransfer?.files[0]);
+  };
 
   els.settingsExport.addEventListener("click", () => exportSettings());
   els.settingsImport.addEventListener("click", () => els.settingsFile.click());
@@ -3723,6 +3656,13 @@
     },
   });
   els.demoText.after(cleanupPanel);
+  glossaryPanel = Glossy.glossary.mount($("glossaryPanel"), {
+    save: async (glossary) => {
+      clearTimeout(saveTimer); saveTimer = 0; pending = false;
+      const next = await Glossy.invoke("save_settings", { settings: { ...collect(), glossary } });
+      apply(next); showSaved(); return next.glossary;
+    },
+  });
   collectionPanel = Glossy.collection.mount($("collectionPanel"), {
     submit: (text) => {
       clearDemo();
@@ -3803,6 +3743,7 @@
       ...settings,
       targetLang: language,
       service: next.service,
+      glossary: next.glossary || settings.glossary,
     };
     if (switched) {
       els.service.value = service;
@@ -3810,6 +3751,7 @@
       dropUnservedPair();
     }
     if (els.targetLang.value !== language) els.targetLang.value = fillLanguages(language);
+    glossaryPanel?.sync(settings.glossary);
     if (switched) refreshDemo();
   });
   document.addEventListener("visibilitychange", async () => {
@@ -3819,6 +3761,7 @@
       flushSave();
       return;
     }
+    proPanel.refresh();
     // The card switches the engine and the target language while this window is
     // hidden, and a window that was still starting up or asleep may have missed
     // the event. What is on screen has to match what the backend holds before
@@ -3838,7 +3781,7 @@
   window.addEventListener("blur", flushSave);
   window.addEventListener("focus", () => {
     if (ocrEngineVisible()) refreshOcrEngine();
-
+    if (!proPanel.installed()) proPanel.refresh();
   });
   window.addEventListener("pagehide", flushSave);
   window.addEventListener("beforeunload", flushSave);
@@ -3855,9 +3798,32 @@
   /** Pages that no longer stand on their own, and the page that holds them now. */
   const MERGED_PAGES = { units: "reading", trigger: "general" };
   /** Pages that are closed for now; their sidebar entries are disabled. */
-  const CLOSED_PAGES = ["document"];
+
 
   /** Whether a page's sidebar entry is on show; a page whose is not is shut. */
+  const sidebarStops = [...document.querySelectorAll(".sidebar button.nav-group, .sidebar .nav-item[data-page]")];
+  const sectionFor = new Map();
+  for (const heading of document.querySelectorAll("button.nav-group")) {
+    const items = [];
+    for (let item = heading.nextElementSibling; item && !item.classList.contains("nav-group"); item = item.nextElementSibling) {
+      if (item.matches(".nav-item")) {
+        items.push(item);
+        sectionFor.set(item.dataset.page, heading);
+      }
+    }
+    const key = "glossy.fold." + heading.dataset.i18n;
+    function fold(closed) {
+      heading.setAttribute("aria-expanded", String(!closed));
+      for (const item of items) item.classList.toggle("nav-folded", closed);
+    }
+    try { fold(localStorage.getItem(key) === "1"); } catch { fold(false); }
+    heading.onclick = () => {
+      const closed = heading.getAttribute("aria-expanded") === "true";
+      fold(closed);
+      try { localStorage.setItem(key, closed ? "1" : "0"); } catch {}
+    };
+  }
+
   function reachable(name) {
     const item = NAV_ITEMS.find((entry) => entry.dataset.page === name);
     return !item || !item.hidden;
@@ -3871,13 +3837,19 @@
   }
 
   /** Shows one page of the sidebar, marks it current, and remembers it. */
-  function showPage(name) {
+  function showPage(name, restore = false) {
     const alias = MERGED_PAGES[name] || name;
     const open =
+      (alias !== "glossary" || proPanel.installed()) &&
       reachable(alias) &&
-      CLOSED_PAGES.indexOf(alias) < 0 &&
       Boolean(document.getElementById("page-" + alias));
     const wanted = open ? alias : NAV_ITEMS[0].dataset.page;
+    const heading = sectionFor.get(wanted);
+    if (heading?.getAttribute("aria-expanded") === "false" && !restore) heading.click();
+    if (wanted === "compare") comparePanel.refresh();
+    if (wanted === "ai-enhance") aiEnhance.refresh();
+    if (wanted === "pro") Promise.resolve(proPanel.refresh()).then(() => Glossy.credit.refresh());
+    if (wanted === "app-profiles") appProfiles.refresh();
     if (wanted === "translate" || wanted === "language") refreshServices();
     PAGES.forEach((page) => {
       page.hidden = page.id !== "page-" + wanted;
@@ -3921,7 +3893,7 @@
    */
   /** The sidebar's entries that are on show, which are the ones it can focus. */
   function navStops() {
-    return NAV_ITEMS.filter((item) => !item.disabled && !item.hidden);
+    return sidebarStops.filter(item => !item.disabled && !item.hidden && !item.classList.contains("nav-folded"));
   }
 
   function walkSidebar(step) {
@@ -3936,7 +3908,7 @@
     if (stops.length) stops[end === "first" ? 0 : stops.length - 1].focus();
   }
 
-  NAV_ITEMS.forEach((item) => {
+  sidebarStops.forEach((item) => {
     item.addEventListener("keydown", (event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowRight") {
         event.preventDefault();
@@ -3970,7 +3942,8 @@
     } catch (error) {
       showToast(Glossy.i18n.t("toast.loadFailed") + Glossy.errorMessage(error));
     }
-    showPage(rememberedPage());
+    await proPanel.refresh();
+    showPage(rememberedPage(), true);
     // The very first launch of a build that has a guide gets the guide: the
     // settings say whether it has been seen, and opening it writes that down.
     if (settings && !settings.guideSeen) openGuide();

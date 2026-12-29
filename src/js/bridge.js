@@ -324,6 +324,25 @@
   async function mockInvoke(command, args) {
     const input = args || {};
     switch (command) {
+      case "pro_credit": throw "credit.license";
+      case "pro_workspace": return null;
+      case "pro_status":
+      case "pro_capabilities": return false;
+      case "compare_services": return null;
+      case "ai_services": return null;
+      case "document_available": return false;
+      case "open_document_download":
+      case "document_baidu": throw "config";
+      case "ai_translate": throw new Error("ai.unavailable");
+      case "compare_cancel": return null;
+      case "compare_keep": return false;
+      case "compare_translate": throw new Error("compare.unavailable");
+      case "app_profiles_list": return [];
+      case "app_profiles_save": return null;
+      case "app_profiles_pick": return null;
+      case "pro_glossary_preview": throw new Error("desktop");
+      case "pro_install":
+      case "pro_remove": throw new Error("desktop");
       case "local_api_status":
         return { enabled:false,listening:false,service:"offline",address:"127.0.0.1:60828" };
       case "local_api_configure":
@@ -339,6 +358,13 @@
         settings = { ...settings, ...(input.settings || {}) };
         previewEmit("glossy://settings", { ...settings });
         return { ...settings };
+      case "glossary_preview_import": {
+        const backup = JSON.parse(input.json);
+        if (backup.format !== "glossy-terminology" || backup.version !== 1) throw "glossary_invalid";
+        return backup.glossary;
+      }
+      case "glossary_export":
+        return "C:\\Users\\you\\Documents\\glossy-terminology.json";
       case "export_settings":
         return "C:\\Users\\you\\Documents\\glossy-settings.json";
       case "import_settings":
@@ -357,7 +383,7 @@
         previewLog = { ...previewLog, size: 0 };
         return null;
       case "open_project":
-        window.open(input.sponsor ? "https://afdian.com/a/Glossy" : "https://github.com/SpencerZXWu/Glossy", "_blank", "noopener,noreferrer");
+        window.open(input.pro ? "https://afdian.com/item/c739b0a8035411f288c152540083324c" : input.sponsor ? "https://afdian.com/a/Glossy" : "https://github.com/SpencerZXWu/Glossy", "_blank", "noopener,noreferrer");
         return null;
       case "open_releases_page":
         return null;
@@ -410,7 +436,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "4.2.2";
+        return "5.5.0";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
@@ -650,16 +676,11 @@
         // Moving the boxes means dragging them over a screen, and a browser tab
         // has none; the editor's own page is still usable in the preview.
         return null;
-      case "document_open":
-        // The preview splits nothing: the page is being looked at, not the
-        // translation, so a picked file is reported as one piece.
-        return {
-          name: input.name,
-          format: String(input.name).split(".").pop().toLowerCase(),
-          chars: 120,
-          segments: 1,
-          sample: "(the preview reads the file but does not translate it)",
-        };
+      case "document_open": {
+        if (!/\.(txt|text|md|markdown)$/i.test(input.name)) throw "document.unreadable";
+        const text = new TextDecoder().decode(Uint8Array.from(atob(input.data), c => c.charCodeAt(0)));
+        return { name: input.name, chars: [...text].length, segments: text.split(/\r?\n/).filter(line => line.trim()).length, sample: text.slice(0, 600) };
+      }
       case "document_pick_directory":
         // The preview has no system dialog to open, so it answers with a
         // folder the browser can show.
@@ -669,16 +690,7 @@
         // only reports that the request arrived.
         return true;
       case "document_start":
-        previewEmit("glossy://document", { state: "progress", done: 0, total: 1 });
-        previewEmit("glossy://document", {
-          state: "done",
-          done: 1,
-          total: 1,
-          preview: "(the preview does not translate anything)",
-        });
-        return null;
-      case "document_save":
-        return "C:\\Users\\you\\Documents\\preview.translated.txt";
+      case "document_save": throw "document.provider54";
       case "popup_present":
       case "popup_resize":
         // The real backend reports the usable height of the monitor the popup

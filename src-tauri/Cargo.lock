@@ -1358,7 +1358,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "glossy"
-version = "4.2.2"
+version = "5.5.0"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -1367,6 +1367,7 @@ dependencies = [
  "png 0.17.16",
  "quick-xml 0.39.4",
  "reqwest 0.12.28",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

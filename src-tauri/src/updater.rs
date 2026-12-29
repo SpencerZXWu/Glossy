@@ -68,6 +68,9 @@ async fn install(app: &AppHandle) -> Result<(), String> {
         .await
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "no update is waiting".to_string())?;
+    crate::pro::before_update().map_err(|_| {
+        "Could not preserve Glossy Pro. Check your extension before updating.".to_string()
+    })?;
     update
         .download_and_install(|_, _| {}, || {})
         .await

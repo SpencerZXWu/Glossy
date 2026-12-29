@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use crate::settings::Settings;
 
 pub struct AppState {
+    pub popup_profile: Mutex<Option<crate::app_profiles::Scoped>>,
     pub settings: Mutex<Settings>,
     /// Screen point the popup is anchored to, normally the mouse up position.
     pub anchor: Mutex<Option<(f64, f64)>>,
@@ -17,10 +18,23 @@ pub struct AppState {
 impl AppState {
     pub fn new(settings: Settings) -> Self {
         AppState {
+            popup_profile: Mutex::new(None),
             settings: Mutex::new(settings),
             anchor: Mutex::new(None),
             hooked: AtomicBool::new(false),
             hook_error: Mutex::new(None),
+        }
+    }
+
+    pub fn popup_profile(&self) -> Option<crate::app_profiles::Scoped> {
+        self.popup_profile
+            .lock()
+            .ok()
+            .and_then(|value| value.clone())
+    }
+    pub fn set_popup_profile(&self, profile: Option<crate::app_profiles::Scoped>) {
+        if let Ok(mut value) = self.popup_profile.lock() {
+            *value = profile;
         }
     }
 

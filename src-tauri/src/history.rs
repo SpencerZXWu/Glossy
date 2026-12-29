@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::log::note;
 use crate::translate::{TranslationResult, WordDetails};
@@ -29,6 +29,17 @@ pub struct Entry {
     /// The card as the popup showed it, stored whole: reopening shows the same
     /// phonetic symbols, meanings and example without asking the provider again.
     pub result: TranslationResult,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub origin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<Document>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Document {
+    pub job: String,
+    pub status: String,
+    pub sealed: String,
 }
 
 static ENTRIES: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
@@ -64,6 +75,7 @@ pub fn neighbors(id: Option<u64>, source_text: &str, target_lang: &str) -> Neigh
     let Ok(entries) = ENTRIES.lock() else {
         return empty;
     };
+    let entries: Vec<_> = entries.iter().filter(|e| e.document.is_none()).collect();
     let index = id
         .and_then(|id| entries.iter().position(|entry| entry.id == id))
         .or_else(|| {
@@ -76,10 +88,11 @@ pub fn neighbors(id: Option<u64>, source_text: &str, target_lang: &str) -> Neigh
     };
     Neighborhood {
         current: Some(entries[index].id),
-        older: entries.get(index + 1).cloned(),
+        older: entries.get(index + 1).copied().cloned(),
         newer: index
             .checked_sub(1)
             .and_then(|before| entries.get(before))
+            .copied()
             .cloned(),
     }
 }
@@ -115,6 +128,16 @@ pub fn load(app: &AppHandle, limit: u32) {
 
 /// Adds a translation to the history. A `limit` of 0 turns the history off.
 pub fn record(app: &AppHandle, result: &TranslationResult, limit: u32) {
+    record_as(app, result, limit, "", None);
+}
+
+pub fn record_as(
+    app: &AppHandle,
+    result: &TranslationResult,
+    limit: u32,
+    origin: &str,
+    document: Option<Document>,
+) {
     if limit == 0 {
         return;
     }
@@ -125,6 +148,8 @@ pub fn record(app: &AppHandle, result: &TranslationResult, limit: u32) {
     let entry = Entry {
         id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
         at,
+        origin: origin.to_owned(),
+        document,
         result: result.clone(),
     };
 
@@ -132,6 +157,39 @@ pub fn record(app: &AppHandle, result: &TranslationResult, limit: u32) {
         remember(&mut guard, entry, limit);
     }
     store(app);
+    if !origin.is_empty() {
+        let _ = app.emit("glossy://history", ());
+    }
+}
+
+pub fn document(job: &str) -> Option<(TranslationResult, Document)> {
+    let entries = ENTRIES.lock().ok()?;
+    entries.iter().find_map(|entry| {
+        entry
+            .document
+            .as_ref()
+            .filter(|d| d.job == job)
+            .map(|d| (entry.result.clone(), d.clone()))
+    })
+}
+
+pub fn update_document(app: &AppHandle, job: &str, status: &str, sealed: String) {
+    if let Ok(mut entries) = ENTRIES.lock() {
+        let Some(doc) = entries
+            .iter_mut()
+            .filter_map(|e| e.document.as_mut())
+            .find(|d| d.job == job)
+        else {
+            return;
+        };
+        if doc.status != "pending" {
+            return;
+        }
+        doc.status = status.into();
+        doc.sealed = sealed;
+    }
+    store(app);
+    let _ = app.emit("glossy://history", ());
 }
 
 /// Puts an entry at the front, dropping a repeat and anything past the cap.
@@ -139,7 +197,10 @@ fn remember(entries: &mut Vec<Entry>, entry: Entry, limit: u32) {
     // Translating the same text into the same language twice in a row — a
     // retry, or the hotkey pressed again — is one entry, not two.
     let repeated = entries.first().is_some_and(|first| {
-        first.result.source_text == entry.result.source_text
+        entry.document.is_none()
+            && first.origin == entry.origin
+            && (entry.origin.is_empty() || first.result.provider == entry.result.provider)
+            && first.result.source_text == entry.result.source_text
             && first.result.target_lang == entry.result.target_lang
     });
     if repeated {
@@ -238,6 +299,8 @@ fn trim_history(entries: &mut Vec<Entry>, limit: u32) {
 }
 
 fn store(app: &AppHandle) {
+    static WRITE: Mutex<()> = Mutex::new(());
+    let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(path) = path(app) else {
         return;
     };
@@ -280,6 +343,8 @@ mod tests {
             pairs: Vec::new(),
             conversions: Vec::new(),
             notice: None,
+            glossary_applied: 0,
+            glossary_skipped: false,
         }
     }
 
@@ -288,8 +353,43 @@ mod tests {
         Entry {
             id,
             at: 0,
+            origin: String::new(),
+            document: None,
             result: result.clone(),
         }
+    }
+
+    #[test]
+    fn pro_sources_do_not_replace_each_other_or_previous_documents() {
+        let mut entries = vec![entry(1, &result("same", "x"))];
+        for (origin, provider) in [
+            ("compare", "google"),
+            ("compare", "baidu"),
+            ("ai", "baidu"),
+            ("document", "baidu"),
+            ("document", "baidu"),
+        ] {
+            let mut next = entry(entries.len() as u64 + 1, &result("same", "x"));
+            next.origin = origin.into();
+            next.result.provider = provider.into();
+            if origin == "document" {
+                next.document = Some(Document {
+                    job: next.id.to_string(),
+                    status: "pending".into(),
+                    sealed: "protected".into(),
+                });
+            }
+            remember(&mut entries, next, 10);
+        }
+        assert_eq!(entries.len(), 6);
+        let old = serde_json::to_string(&entries[5]).unwrap();
+        assert!(!old.contains("origin"));
+        assert!(serde_json::from_str::<Entry>(&old)
+            .unwrap()
+            .document
+            .is_none());
+        trim_history(&mut entries, 0);
+        assert!(entries.is_empty());
     }
 
     #[test]
@@ -349,6 +449,8 @@ mod tests {
             id: 7,
             at: 1_700_000_000,
             result: stored,
+            origin: String::new(),
+            document: None,
         };
         let raw = serde_json::to_string(&entry).expect("entry serializes");
         let parsed: Entry = serde_json::from_str(&raw).expect("entry deserializes");

@@ -1,7 +1,7 @@
 //! Translation providers and the orchestration that decides what to show.
 
-mod api_baidu;
-mod api_chat;
+pub(crate) mod api_baidu;
+pub(crate) mod api_chat;
 mod api_special;
 mod cache;
 mod cloud;
@@ -103,6 +103,11 @@ pub struct TranslationResult {
     /// `None` for every other provider, and for a relay with nothing to say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<Notice>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub glossary_applied: usize,
+    /// The answering service translated normally without sentence terminology support.
+    #[serde(default)]
+    pub glossary_skipped: bool,
 }
 
 /// Something the relay wants said about the App, sent alongside a translation
@@ -127,6 +132,10 @@ pub struct Notice {
     pub message: Option<String>,
 }
 
+fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
 impl TranslationResult {
     pub fn new(kind: Kind, provider: &str, text: &str, target: &str) -> Self {
         TranslationResult {
@@ -146,6 +155,8 @@ impl TranslationResult {
             pairs: Vec::new(),
             conversions: Vec::new(),
             notice: None,
+            glossary_applied: 0,
+            glossary_skipped: false,
         }
     }
 
@@ -403,8 +414,20 @@ async fn translate_pair_uncached(
     };
     let target = normalize_lang_code(target);
 
+    if let Some(result) = terminology_exact(text, &source, &target, settings) {
+        return Ok(result);
+    }
     if settings.service() == Service::Offline {
-        return local_only(text, &source, &target).await;
+        let mut result = local_only(text, &source, &target).await?;
+        annotate_terminology(
+            &mut result,
+            settings,
+            text,
+            &source,
+            &target,
+            Service::Offline,
+        );
+        return Ok(result);
     }
     let client = client()?;
     let mut result = call_provider(&client, settings, text, &source, &target, kind).await?;
@@ -492,8 +515,20 @@ async fn translate_uncached(
     let source = languages.source_code();
     let (mut target, forced) = resolve_target(text, &settings.target_lang, languages, settings);
 
+    if let Some(result) = terminology_exact(text, source, &target, settings) {
+        return Ok(result);
+    }
     if settings.service() == Service::Offline {
-        return local_only(text, source, &target).await;
+        let mut result = local_only(text, source, &target).await?;
+        annotate_terminology(
+            &mut result,
+            settings,
+            text,
+            source,
+            &target,
+            Service::Offline,
+        );
+        return Ok(result);
     }
     let client = client()?;
     let mut result = call_provider(&client, settings, text, source, &target, kind).await?;
@@ -675,7 +710,7 @@ pub async fn sentence_context(
 /// as one the relay walked past, and both sides know the same small set of
 /// codes.
 #[derive(Debug)]
-struct Failure {
+pub(crate) struct Failure {
     pub(super) message: String,
     /// One of the codes `render.js` has a sentence for, such as `upstream_limit`
     /// or `relay_unreachable`; `None` when the card is better off saying only
@@ -721,6 +756,55 @@ impl std::fmt::Display for Failure {
 /// fallback is switched off, the others after it. The card names the service
 /// that answered; `fallback_from` tells it whether that was the chosen one, and
 /// `fallback_code` why the chosen one stepped aside.
+pub(crate) fn terminology_service(service: Service) -> bool {
+    matches!(
+        service,
+        Service::ApiOpenAi
+            | Service::ApiDeepseek
+            | Service::ApiQwen
+            | Service::ApiZhipu
+            | Service::ApiMoonshot
+            | Service::ApiSiliconflow
+    )
+}
+
+fn annotate_terminology(
+    result: &mut TranslationResult,
+    settings: &Settings,
+    text: &str,
+    source: &str,
+    target: &str,
+    service: Service,
+) {
+    result.glossary_skipped = result.glossary_applied == 0
+        && !terminology_service(service)
+        && !settings.glossary.matched(text, source, target).is_empty();
+}
+
+fn terminology_exact(
+    text: &str,
+    source: &str,
+    target: &str,
+    settings: &Settings,
+) -> Option<TranslationResult> {
+    let translation = settings.glossary.exact(text, source, target)?;
+    let provider = if settings.service() == Service::Offline {
+        "offline"
+    } else {
+        "glossary"
+    };
+    // This is a local fixed answer, not a word requiring remote dictionary enrichment.
+    let mut result = TranslationResult::new(Kind::Sentence, provider, text, target);
+    result.translation = translation;
+    result.source_lang = if source == "auto" {
+        crate::lang::detect(text).unwrap_or_else(|| "auto".into())
+    } else {
+        source.into()
+    };
+    result.glossary_applied = 1;
+    Some(result)
+}
+
 async fn call_provider(
     client: &reqwest::Client,
     settings: &Settings,
@@ -729,6 +813,9 @@ async fn call_provider(
     target: &str,
     kind: Kind,
 ) -> Result<TranslationResult, String> {
+    if let Some(result) = terminology_exact(text, source, target, settings) {
+        return Ok(result);
+    }
     let chosen = settings.service();
     let order = settings.service_order();
     // Why the chosen one stepped aside is why the first attempt failed, and the
@@ -741,6 +828,7 @@ async fn call_provider(
     for (index, service) in order.iter().enumerate() {
         match call_service(client, settings, *service, text, source, target, kind).await {
             Ok(mut result) => {
+                annotate_terminology(&mut result, settings, text, source, target, *service);
                 if *service != chosen {
                     result.fallback_from = Some(chosen.provider().to_string());
                     result.fallback_code = chosen_code.flatten();
@@ -851,8 +939,16 @@ async fn call_service(
                     )
                     .await;
                 }
-                let mut result =
-                    api_chat::translate(client, api, text, source, target, kind).await?;
+                let mut result = api_chat::translate(
+                    client,
+                    api,
+                    text,
+                    source,
+                    target,
+                    kind,
+                    &settings.glossary.matched(text, source, target),
+                )
+                .await?;
                 result.provider = service.provider().into();
                 Ok(result)
             }
@@ -1058,6 +1154,144 @@ fn resembles(a: &str, b: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    fn terminology_settings(service: Service) -> Settings {
+        let mut settings = Settings::default();
+        settings.set_service(service);
+        settings.glossary = serde_json::from_str(
+            r#"{
+            "enabled":true,"activeId":"technical","libraries":[{
+                "id":"technical","name":"Technical","sourceLang":"auto","targetLang":"zh-CN",
+                "entries":[{"source":"API","target":"接口","preserve":false,"caseSensitive":false}]
+            }]}
+        "#,
+        )
+        .unwrap();
+        settings
+    }
+
+    #[test]
+    #[ignore = "requires a private signed Pro pack"]
+    fn terminology_exact_is_local_even_without_offline_models_or_api_credentials() {
+        tauri::async_runtime::block_on(async {
+            for service in [Service::Offline, Service::CloudBaidu, Service::ApiOpenAi] {
+                let settings = terminology_settings(service);
+                let languages = Languages {
+                    source: Some("en".into()),
+                    target: Some("zh-CN".into()),
+                };
+                let result = translate_with_cache("API", &settings, &languages, true)
+                    .await
+                    .unwrap();
+                assert_eq!(result.translation, "接口");
+                assert_eq!(result.source_text, "API");
+                assert_eq!(result.glossary_applied, 1);
+                assert_eq!(result.kind, "sentence");
+                if service == Service::Offline {
+                    assert_eq!(result.provider, "offline");
+                }
+                assert_eq!(
+                    translate_pair("api", "en", "zh-CN", &settings)
+                        .await
+                        .unwrap()
+                        .translation,
+                    "接口"
+                );
+            }
+        });
+    }
+
+    #[test]
+    #[ignore = "requires a private signed Pro pack"]
+    fn terminology_changes_cache_without_blocking_unsupported_services() {
+        tauri::async_runtime::block_on(async {
+            let mut settings = terminology_settings(Service::CloudBaidu);
+            let languages = Languages {
+                source: Some("en".into()),
+                target: Some("zh-CN".into()),
+            };
+            let key = selection_cache_key("API", &settings, &languages).unwrap();
+            settings.glossary.libraries[0].entries[0].target = "应用接口".into();
+            assert_ne!(
+                key,
+                selection_cache_key("API", &settings, &languages).unwrap()
+            );
+            assert_eq!(
+                translate("API", &settings, &languages)
+                    .await
+                    .unwrap()
+                    .translation,
+                "应用接口"
+            );
+            settings.set_service(Service::ApiBaidu);
+            settings.fallback_enabled = false;
+            // Empty personal credentials fail before HTTP: proves the ordinary provider path ran.
+            let error = translate_with_cache("The API is available.", &settings, &languages, true)
+                .await
+                .unwrap_err();
+            assert!(
+                error.contains("credentials") || error.contains("APP ID"),
+                "{error}"
+            );
+            settings.set_service(Service::Offline);
+            let error = translate_pair("The API is available.", "fr", "zh-CN", &settings)
+                .await
+                .unwrap_err();
+            assert!(error.starts_with("The offline pack translates"), "{error}");
+        });
+    }
+
+    #[test]
+    #[ignore = "requires a private signed Pro pack"]
+    fn terminology_warning_follows_the_answering_service_and_keeps_the_translation() {
+        let mut settings = terminology_settings(Service::ApiOpenAi);
+        let mut result =
+            TranslationResult::new(Kind::Sentence, "baidu", "The API is available.", "zh-CN");
+        result.translation = "该接口可用。".into();
+        // Also covers a regular service answering after an AI provider failed.
+        for service in [Service::CloudBaidu, Service::ApiBaidu, Service::Offline] {
+            annotate_terminology(
+                &mut result,
+                &settings,
+                "The API is available.",
+                "en",
+                "zh-CN",
+                service,
+            );
+            assert!(result.glossary_skipped);
+            assert_eq!(result.translation, "该接口可用。");
+        }
+        result.glossary_applied = 1;
+        annotate_terminology(
+            &mut result,
+            &settings,
+            "The API is available.",
+            "en",
+            "zh-CN",
+            Service::ApiOpenAi,
+        );
+        assert!(!result.glossary_skipped);
+        result.glossary_applied = 0;
+        annotate_terminology(
+            &mut result,
+            &settings,
+            "Other text.",
+            "en",
+            "zh-CN",
+            Service::CloudBaidu,
+        );
+        assert!(!result.glossary_skipped);
+        settings.glossary.enabled = false;
+        annotate_terminology(
+            &mut result,
+            &settings,
+            "The API is available.",
+            "en",
+            "zh-CN",
+            Service::CloudBaidu,
+        );
+        assert!(!result.glossary_skipped);
+    }
+
     #[test]
     fn cache_keys_separate_provider_credentials_parameters_languages_and_lines() {
         use super::*;

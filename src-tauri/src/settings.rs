@@ -730,6 +730,8 @@ pub struct Settings {
     pub api_enabled: std::collections::BTreeMap<String, bool>,
     #[serde(default)]
     pub api_profiles: std::collections::BTreeMap<String, ChatApi>,
+    #[serde(default)]
+    pub glossary: crate::glossary::Glossary,
     /// Random identifier of this installation, so the proxy can count the daily
     /// characters of one device. Derived from the machine rather than drawn at
     /// random, so installing the app again does not land on a new allowance.
@@ -857,6 +859,7 @@ impl Default for Settings {
             api_baidu: Credentials::default(),
             api_openai: ChatApi::default(),
             api_profiles: Default::default(),
+            glossary: Default::default(),
             api_enabled: Default::default(),
             cloud_id: crate::translate::new_install_id(),
             restore_clipboard: true,
@@ -1319,6 +1322,11 @@ impl Settings {
         let Ok(serde_json::Value::Object(stored)) = serde_json::from_str(text) else {
             return Err("this file is not a JSON settings file".to_string());
         };
+        if let Some(value) = stored.get("glossary") {
+            let glossary: crate::glossary::Glossary = serde_json::from_value(value.clone())
+                .map_err(|_| "glossary_invalid".to_string())?;
+            glossary.validate()?;
+        }
         let known = serde_json::to_value(Settings::default())
             .ok()
             .and_then(|value| value.as_object().cloned())
@@ -1344,10 +1352,13 @@ impl Settings {
         }
         let json = serde_json::to_string_pretty(&self.protected_for_storage())
             .map_err(|e| e.to_string())?;
-        std::fs::write(&path, json).map_err(|e| e.to_string())
+        crate::storage::write_atomic(&path, json.as_bytes()).map_err(|e| e.to_string())
     }
 
     pub fn sanitized(mut self) -> Settings {
+        if self.glossary.validate().is_err() {
+            self.glossary = Default::default();
+        }
         self.disabled_motion.retain(|name| {
             matches!(
                 name.as_str(),

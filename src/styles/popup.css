@@ -691,6 +691,8 @@ body.dragging .card::before {
   font-size: calc(11.5px * var(--popup-font));
 }
 
+.foot.glossary-skipped { display:block; color:var(--fg-soft); line-height:1.5; overflow-wrap:anywhere; }
+
 /* The name keeps to one line whatever it says. */
 .foot .engine,
 .foot .service {
@@ -1134,3 +1136,5 @@ body[data-state="word"] .phonetic { margin-top: 1px; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.popup-profile { margin: 0 12px 8px; color: var(--g-text-secondary); font-size: 11px; overflow-wrap: anywhere; }

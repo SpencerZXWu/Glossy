@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createBaiduLLM } from "./baidu-llm.js";
 import { createHandler } from "./handler.js";
 import { createRequestListener, DEFAULT_MAX_BODY } from "./node-server.js";
 import { createRedisLink } from "./redis-link.js";
@@ -50,6 +51,7 @@ function createStores() {
     password: process.env.REDIS_PASSWORD || "",
   });
   return {
+    link,
     day: createRedisStore({ link }),
     month: createRedisStore({ link }),
     where: `redis://${host}:${dbPort}`,
@@ -69,11 +71,12 @@ const handler = createHandler({
 // 截图走 /v1/ocr，正文比其他接口大得多，所以只给这一条路由放宽限制。
 const ocrMaxBody = Number.parseInt(process.env.OCR_MAX_BODY ?? "", 10) || 4 * 1024 * 1024;
 
+const baiduLLM = createBaiduLLM(process.env, stores.link);
 const server = createServer(
   createRequestListener({
-    handler,
+    handler: req => new URL(req.url).pathname === "/v1/baidu-llm" ? baiduLLM(req) : handler(req),
     clientIpHeaders: clientIpHeaders.length ? clientIpHeaders : DEFAULT_IP_HEADERS,
-    maxBody: (path) => (path === "/v1/ocr" ? ocrMaxBody : DEFAULT_MAX_BODY),
+    maxBody: (path) => path === "/v1/baidu-llm" ? 4300000 : (path === "/v1/ocr" ? ocrMaxBody : DEFAULT_MAX_BODY),
   }),
 );
 

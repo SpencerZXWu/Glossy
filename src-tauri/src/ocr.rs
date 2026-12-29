@@ -86,6 +86,7 @@ static PICK: Mutex<Pick> = Mutex::new(Pick::Once);
 
 /// The picture the region is cut out of, and how the overlay reports itself.
 struct Frozen {
+    profile: Option<crate::app_profiles::Scoped>,
     session: u64,
     preview: String,
     shot: Shot,
@@ -226,6 +227,10 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
         return fail(app, "The screen under the cursor could not be found.");
     };
 
+    let profile = app.try_state::<Arc<AppState>>().and_then(|state| {
+        crate::app_profiles::capture(&state.settings(), platform::desktop::foreground_handle())
+            .map(|(p, _)| p)
+    });
     let shot = match platform::screen::grab(rect) {
         Ok(shot) => shot,
         Err(error) => return fail(app, &error),
@@ -245,6 +250,7 @@ pub fn begin_pick(app: &AppHandle, pick: Pick) {
             return;
         }
         *guard = Some(Frozen {
+            profile,
             session,
             preview,
             shot,
@@ -493,6 +499,7 @@ pub async fn ocr_region(
 
     let pick = frozen.pick;
     let origin = frozen.shot.origin;
+    let profile = frozen.profile;
     let rect = ScreenRect {
         left: origin.0 + (x * frozen.scale).round() as i32,
         top: origin.1 + (y * frozen.scale).round() as i32,
@@ -642,6 +649,7 @@ pub async fn ocr_region(
     // characters, while the reading itself cost nothing — so the card holds the
     // text and waits for its button. The reader's own clipboard gets it from the
     // card, which is what a screenshot is usually wanted for in the first place.
+    state.set_popup_profile(profile);
     popup::reveal_recognized(&app, &state, recognized);
     Ok(())
 }

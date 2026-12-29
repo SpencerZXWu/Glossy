@@ -17,7 +17,7 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 
 > **使用离线翻译的用户请升级到 3.1.1 或更高版本。** 旧版可能在本地翻译后联网查词，或在本地模型失败时回退到在线翻译。
 
-## 三项功能
+## 免费核心功能
 
 | 功能 | 怎么用 | 数据去向 |
 | --- | --- | --- |
@@ -26,6 +26,12 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 | 离线翻译 | 在「离线资源」下载英译中或中译英模型，再选择「离线 — 本机翻译」 | 原文仅交给本机模型，不查在线词典。模型缺失或翻译失败时直接提示错误，不自动联网 |
 
 离线包只需在首次下载时联网。**下载模型后还需切换翻译服务**。切回在线服务不会自动提交上一次的离线原文。可在「历史记录」管理本机保存的记录。详见[隐私说明](./PRIVACY.md#zh-cn)。
+
+## Glossy Pro 可选扩展
+
+先安装 5.5.0 或更高版本，确认侧栏有「Glossy Pro」。[在爱发电购买永久扩展包](https://afdian.com/item/c739b0a8035411f288c152540083324c) · [安装与激活指南](./docs/PRO.md)
+
+Pro 提供专业术语库、应用专属配置、多服务对比、大模型翻译和文档翻译。本地扩展功能永久使用。首次激活赠送 10 万字符文本和 5 万字符文档额度，两台设备共享，每日上限分别为 1 万和 2 万字符。总额度不会按月恢复。普通赞助不发放扩展包或激活码。
 
 <a id="download_cn"></a>
 
@@ -59,6 +65,8 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 <a id="en"></a>
 
 ## English
+
+[Glossy Pro](https://afdian.com/item/c739b0a8035411f288c152540083324c) is an optional extension for Glossy 5.5.0 or later. Local features are permanent. The included cloud allowances are granted once and shared across two devices. [Installation guide (Chinese)](./docs/PRO.md)
 
 Glossy is a free, open-source translation tool for Windows 11 x64. Select text and click the Glossy icon to see the translation next to the original.
 

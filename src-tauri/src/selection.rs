@@ -397,6 +397,10 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
     if is_ignored(&settings) {
         return;
     }
+    let profile = crate::app_profiles::capture(&settings, foreground);
+    if profile.as_ref().is_some_and(|(_, enabled)| !enabled) {
+        return;
+    }
     // A double click on the desktop, the taskbar or the start menu selects no
     // text at all, and the Ctrl+C sent right after only copies whatever the
     // clipboard happened to hold.
@@ -432,12 +436,23 @@ fn on_trigger(app: &AppHandle, state: &AppState, x: i32, y: i32, trigger: Trigge
         return;
     }
 
-    let context = enclosing_sentence(&state.settings(), &text);
+    let context = enclosing_sentence(
+        profile.as_ref().map_or(&settings, |(p, _)| &p.settings),
+        &text,
+    );
     if !platform::desktop::is_foreground(foreground) {
         return;
     }
     // The mouse only asks for the badge; the click on it asks for the translation.
-    popup::reveal(app, state, text, context, (x as f64, y as f64), false);
+    popup::reveal(
+        app,
+        state,
+        text,
+        context,
+        (x as f64, y as f64),
+        false,
+        profile.map(|(p, _)| p),
+    );
     // Dropped here rather than held to the end of the function so the restore —
     // which can wait for the application that was copied from — starts after the
     // popup is on its way to the screen. The type restores on drop, so the paths
@@ -482,12 +497,14 @@ fn on_hotkey(app: &AppHandle, state: &AppState) {
         return;
     }
 
+    let profile = crate::app_profiles::capture(&settings, platform::desktop::foreground_handle())
+        .map(|(p, _)| p);
     let (selection, pending) = clipboard::capture_selection(settings.restore_clipboard);
     let Some(text) = preferred_text(selection, clipboard::read_text()) else {
         return;
     };
 
-    translate_text(app, state, &text);
+    translate_with_profile(app, state, &text, profile);
     // The restore waits for the application that was copied from, so it happens
     // once the popup has been told what to show.
     drop(pending);
@@ -501,7 +518,18 @@ fn on_hotkey(app: &AppHandle, state: &AppState) {
 /// written in a language this user filtered out — which the caller may want to
 /// say out loud, or not, depending on how the user asked.
 pub(crate) fn translate_text(app: &AppHandle, state: &AppState, text: &str) -> bool {
-    let settings = state.settings();
+    translate_with_profile(app, state, text, None)
+}
+fn translate_with_profile(
+    app: &AppHandle,
+    state: &AppState,
+    text: &str,
+    profile: Option<crate::app_profiles::Scoped>,
+) -> bool {
+    let settings = profile
+        .as_ref()
+        .map(|p| p.settings.clone())
+        .unwrap_or_else(|| state.settings());
     let text = text::preserve_lines(text);
     if !long_enough(&settings, &text) {
         return false;
@@ -513,7 +541,15 @@ pub(crate) fn translate_text(app: &AppHandle, state: &AppState, text: &str) -> b
     let (x, y) = platform::desktop::cursor_pos();
     let context = enclosing_sentence(&settings, &text);
     // The user asked on purpose: it asks for the translation itself.
-    popup::reveal(app, state, text, context, (x as f64, y as f64), true);
+    popup::reveal(
+        app,
+        state,
+        text,
+        context,
+        (x as f64, y as f64),
+        true,
+        profile,
+    );
     true
 }
 

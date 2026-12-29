@@ -1,13 +1,20 @@
 //! Glossy: select text anywhere on the desktop and translate it in a floating
 //! popup window.
 
+mod ai_enhance;
+mod app_profiles;
 mod autostart;
+mod baidu_doc;
 mod classify;
 mod collection_capture;
+mod compare;
 mod context;
 mod developer;
 mod document;
+// The DOCX prototype remains covered by tests until the 5.5 format rollout.
+#[cfg_attr(not(test), allow(dead_code))]
 mod docx;
+mod glossary;
 mod history;
 mod lang;
 mod local_api;
@@ -18,11 +25,14 @@ mod ocr;
 pub mod offline;
 pub mod platform;
 mod popup;
+mod pro;
+mod pro_credit;
 mod reading;
 mod selection;
 mod settings;
 mod state;
 mod stats;
+mod storage;
 mod subtitle;
 mod surface;
 mod text;
@@ -127,11 +137,49 @@ fn get_settings(state: State<'_, Arc<AppState>>) -> Settings {
 }
 
 #[tauri::command]
+fn glossary_preview_import(json: String) -> Result<glossary::Glossary, String> {
+    glossary::decode(&json)
+}
+
+#[tauri::command]
+async fn glossary_export(
+    app: AppHandle,
+    glossary: glossary::Glossary,
+) -> Result<Option<String>, String> {
+    let json = glossary::encode(glossary)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_dialog::DialogExt;
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("Glossy terminology", &["json"])
+            .set_file_name("glossy-terminology.json")
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|_| "glossary_write_failed")?;
+        // Never allow a terminology export to overwrite internal settings or credentials.
+        if let Some(dir) = settings::data_dir().and_then(|dir| dir.canonicalize().ok()) {
+            let parent = path.parent().and_then(|p| p.canonicalize().ok());
+            if parent.is_some_and(|p| p.starts_with(&dir)) {
+                return Err("glossary_write_failed".into());
+            }
+        }
+        storage::write_atomic(&path, json.as_bytes()).map_err(|_| "glossary_write_failed")?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|_| "glossary_write_failed".to_string())?
+}
+
+#[tauri::command]
 fn save_settings(
     app: AppHandle,
     state: State<'_, Arc<AppState>>,
     settings: Settings,
 ) -> Result<Settings, String> {
+    settings.glossary.validate()?;
     let mut settings = settings.sanitized();
     settings.api_openai.request_parameters()?;
     // Only the very first launch opens the settings window, and that launch is
@@ -284,7 +332,7 @@ fn log_clear() -> Result<(), String> {
 /// language bar; both fall back to the settings when they are missing.
 #[tauri::command]
 async fn translate_text(
-    app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, Arc<AppState>>,
     text: String,
     source_lang: Option<String>,
@@ -292,15 +340,21 @@ async fn translate_text(
     offline_only: Option<bool>,
     force_refresh: Option<bool>,
 ) -> Result<TranslationResult, String> {
-    let mut settings = state.settings();
+    let profile = (window.label() == popup::POPUP_LABEL)
+        .then(|| state.popup_profile())
+        .flatten();
+    let mut settings = profile
+        .as_ref()
+        .map(|p| p.settings.clone())
+        .unwrap_or_else(|| state.settings());
     // A settings change in a different window must not turn a local request
     // into an online one while it is queued.
     if offline_only == Some(true) {
         settings.set_service(Service::Offline);
     }
     let languages = translate::Languages {
-        source: source_lang,
-        target: target_lang,
+        source: source_lang.or_else(|| profile.as_ref().and_then(|p| p.source.clone())),
+        target: target_lang.or_else(|| profile.as_ref().and_then(|p| p.target.clone())),
     };
     let mut result = translate::translate_with_cache(
         &text,
@@ -309,10 +363,11 @@ async fn translate_text(
         force_refresh.unwrap_or(false),
     )
     .await?;
-    attach_conversions(&app, &settings, &mut result).await;
+    let app = window.app_handle();
+    attach_conversions(app, &settings, &mut result).await;
     // Respect a lower limit or disabled history while a translation was pending.
     let limit = settings.history_limit.min(state.settings().history_limit);
-    history::record(&app, &result, limit);
+    history::record(app, &result, limit);
     // The application window keeps its own copy of the history; it reloads on
     // this so a translation made while it was open shows up without a restart.
     let _ = app.emit("glossy://history", ());
@@ -386,19 +441,26 @@ async fn cloud_choices() -> Result<Vec<String>, String> {
 #[tauri::command]
 async fn word_details(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, Arc<AppState>>,
     text: String,
     source_lang: Option<String>,
     target_lang: Option<String>,
     context: Option<String>,
 ) -> Result<translate::WordDetails, String> {
-    let settings = state.settings();
+    let profile = (window.label() == popup::POPUP_LABEL)
+        .then(|| state.popup_profile())
+        .flatten();
+    let settings = profile
+        .as_ref()
+        .map(|p| p.settings.clone())
+        .unwrap_or_else(|| state.settings());
     if settings.service() == Service::Offline {
         return Ok(translate::WordDetails::default());
     }
     let languages = translate::Languages {
-        source: source_lang,
-        target: target_lang,
+        source: source_lang.or_else(|| profile.as_ref().and_then(|p| p.source.clone())),
+        target: target_lang.or_else(|| profile.as_ref().and_then(|p| p.target.clone())),
     };
     let mut details = translate::word_details(&text, &settings, &languages).await?;
     // The sentence was read out of the program in front by the selection hook,
@@ -413,8 +475,17 @@ async fn word_details(
 /// Every translation this session (and the previous ones) remembers, newest
 /// first.
 #[tauri::command]
-fn history_list() -> Vec<history::Entry> {
-    history::list()
+fn history_list(window: tauri::WebviewWindow) -> Vec<history::Entry> {
+    let mut entries = history::list();
+    if window.label() != MAIN_LABEL {
+        entries.retain(|e| e.document.is_none());
+    }
+    for entry in &mut entries {
+        if let Some(doc) = entry.document.as_mut() {
+            doc.sealed.clear();
+        }
+    }
+    entries
 }
 
 #[tauri::command]
@@ -449,6 +520,9 @@ async fn history_reopen(
     id: u64,
 ) -> Result<(), String> {
     let entry = history::get(id).ok_or("that translation is no longer in the history")?;
+    if entry.document.is_some() {
+        return Err("document".into());
+    }
     let history_id = entry.id;
     let mut result = entry.result;
     // Entries recorded before the unit feature existed (or while it was
@@ -546,7 +620,7 @@ fn show_popup(
     if let Some(result) = result {
         popup::reveal_result(&app, &state, result, None, anchor);
     } else {
-        popup::reveal(&app, &state, text, None, anchor, true);
+        popup::reveal(&app, &state, text, None, anchor, true, None);
     }
 }
 
@@ -631,11 +705,14 @@ fn copy_text(text: String) -> bool {
     platform::clipboard::copy_to_clipboard(&text)
 }
 
+const PRO_PRODUCT_URL: &str = "https://afdian.com/item/c739b0a8035411f288c152540083324c";
 const SPONSOR_URL: &str = "https://afdian.com/a/Glossy";
 
 #[tauri::command]
-fn open_project(sponsor: bool) -> Result<(), String> {
-    let url = if sponsor {
+fn open_project(sponsor: bool, pro: Option<bool>) -> Result<(), String> {
+    let url = if pro == Some(true) {
+        PRO_PRODUCT_URL
+    } else if sponsor {
         SPONSOR_URL
     } else {
         "https://github.com/SpencerZXWu/Glossy"
@@ -721,8 +798,16 @@ fn speaking() -> bool {
 /// The window asks rather than reading the settings file itself, so a `1.x`
 /// file is folded into one service in a single place.
 #[tauri::command]
-fn current_service(state: State<'_, Arc<AppState>>) -> String {
-    state.settings().service().id().to_string()
+fn current_service(window: tauri::WebviewWindow, state: State<'_, Arc<AppState>>) -> String {
+    let profile = (window.label() == popup::POPUP_LABEL)
+        .then(|| state.popup_profile())
+        .flatten();
+    profile
+        .map(|p| p.settings)
+        .unwrap_or_else(|| state.settings())
+        .service()
+        .id()
+        .to_string()
 }
 
 /// Which languages each service translates, for both language bars.
@@ -742,6 +827,7 @@ fn service_languages() -> Vec<translate::languages::ServiceLanguages> {
 #[tauri::command]
 fn set_service(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, Arc<AppState>>,
     id: String,
 ) -> Result<Settings, String> {
@@ -750,6 +836,15 @@ fn set_service(
     let mut settings = state.settings();
     if !settings.credentials_filled(service) {
         return Err("Configure the service first.".into());
+    }
+    if window.label() == popup::POPUP_LABEL {
+        if let Some(mut profile) = state.popup_profile() {
+            profile.settings.set_service(service);
+            profile.settings.fallback_enabled = false;
+            let snapshot = profile.settings.clone();
+            state.set_popup_profile(Some(profile));
+            return Ok(snapshot);
+        }
     }
     if settings.service() == service {
         return Ok(settings);
@@ -770,6 +865,7 @@ fn set_service(
 #[tauri::command]
 fn set_target_lang(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: State<'_, Arc<AppState>>,
     code: String,
 ) -> Result<Settings, String> {
@@ -778,6 +874,14 @@ fn set_target_lang(
         return Err("A target language is needed.".to_string());
     }
     let mut settings = state.settings();
+    if window.label() == popup::POPUP_LABEL {
+        if let Some(mut profile) = state.popup_profile() {
+            profile.target = Some(code);
+            let snapshot = profile.settings.clone();
+            state.set_popup_profile(Some(profile));
+            return Ok(snapshot);
+        }
+    }
     if settings.target_lang == code {
         return Ok(settings);
     }
@@ -811,6 +915,7 @@ struct RunningApp {
     name: String,
     /// Title of the window that represents the program.
     title: String,
+    path: String,
 }
 
 /// Programs the user can pick from for the "never translate here" list.
@@ -818,7 +923,7 @@ struct RunningApp {
 fn running_apps() -> Vec<RunningApp> {
     platform::desktop::visible_apps()
         .into_iter()
-        .map(|(name, title)| RunningApp { name, title })
+        .map(|(name, title, path)| RunningApp { name, title, path })
         .collect()
 }
 
@@ -882,6 +987,9 @@ pub fn run() {
                 log::keep(&dir);
             }
             log::note!("Glossy {} started", env!("CARGO_PKG_VERSION"));
+            pro::init(&handle);
+            pro_credit::init(&handle);
+            app_profiles::init(&handle);
             let mut settings = Settings::load(&handle);
             // Only the very first launch ever opens the settings window; every
             // later one starts quietly in the notification area.
@@ -1047,6 +1155,24 @@ pub fn run() {
             local_api::local_api_status,
             local_api::local_api_configure,
             local_api::local_api_copy_token,
+            pro::pro_status,
+            pro::pro_workspace,
+            pro_credit::pro_credit,
+            pro::pro_capabilities,
+            compare::compare_services,
+            compare::compare_translate,
+            compare::compare_cancel,
+            compare::compare_keep,
+            ai_enhance::ai_services,
+            ai_enhance::ai_translate,
+            app_profiles::app_profiles_list,
+            app_profiles::app_profiles_save,
+            app_profiles::app_profiles_pick,
+            pro::pro_glossary_preview,
+            pro::pro_install,
+            pro::pro_remove,
+            glossary_export,
+            glossary_preview_import,
             save_settings,
             surface::surface_info,
             surface::set_window_theme,
@@ -1089,6 +1215,9 @@ pub fn run() {
             document::document_open,
             document::document_pick_directory,
             document::document_save,
+            document::document_available,
+            baidu_doc::document_baidu,
+            baidu_doc::open_document_download,
             document::document_start,
             service_languages,
             set_target_lang,

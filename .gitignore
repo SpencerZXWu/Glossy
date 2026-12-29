@@ -16,3 +16,5 @@ release/**/*.msi
 release/**/*.zip
 release/**/*.sig
 site/app/
+Glossy-Pro-private/
+*.glossypack

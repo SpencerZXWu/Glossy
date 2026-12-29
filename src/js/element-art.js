@@ -206,7 +206,7 @@
   sidebar.addEventListener("click", event => {
     const button = event.target.closest(".nav-item");
     if (!button || !enabled("navigation")) return;
-    button.querySelector("svg").animate([{ scale: 1 }, { scale: .8 }, { scale: 1.16 }, { scale: 1 }],
+    button.querySelector("svg")?.animate([{ scale: 1 }, { scale: .8 }, { scale: 1.16 }, { scale: 1 }],
       { duration: 300, easing: "ease-out" });
   });
   Glossy.elementArt = { setVersion, showPage, refresh };
