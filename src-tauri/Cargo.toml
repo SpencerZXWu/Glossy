@@ -18,9 +18,9 @@ serde_json = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2.13.1", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14.1"
 # The folder a translation is saved into is picked with the system dialog.
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
@@ -38,8 +38,8 @@ sha2 = "0.10"
 ring = "0.17"
 tokio = { version = "1", features = ["time", "sync"] }
 pdf-extract = "0.12"
-zip = { version = "4", default-features = false, features = ["deflate"] }
-quick-xml = "0.39.4"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+quick-xml = "0.41"
 
 # The only platform implementation the crate has; `src/platform/windows/` is the
 # single place that depends on it (see `src/platform/mod.rs`).

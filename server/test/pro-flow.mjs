@@ -62,6 +62,8 @@ try {
   assert.equal((await call("balance",{},"c")).data.doc,49988);
   for(let i=0;i<2;i++)assert.equal((await call("result",{...doc,id:job.data.id},"c")).code,"document_failed");
   assert.equal((await call("balance",{},"c")).data.doc,50000);
+  assert.equal((await call("translate",quote,"c")).code,"busy");
+  assert.equal((await link.send("GET","glossy:llm:lifetime:doc")),"449988");
   const history=(await call("balance",{},"c")).data.history;
   assert.deepEqual(history.slice(0,4).map(x=>[x.event,x.kind,x.delta]),[
     ["refund","doc",12],["debit","doc",-12],["redeem","text",100000],["debit","text",-2]

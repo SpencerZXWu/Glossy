@@ -6,7 +6,8 @@ db = fakeredis.FakeRedis(decode_responses=True)
 script = subprocess.check_output(["node","--input-type=module","-e","import {walletScript} from './src/entitlements.js';process.stdout.write(walletScript)"],cwd=Path(__file__).resolve().parents[1]).decode()
 db.set("account",json.dumps(dict(text=100000,doc=50000)))
 def call(op, device="a", job="", units=0, kind="text", day="d"):
-    return db.eval(script,2,"account","voucher",op,device,day,"100",job,kind,str(units))
+    second = "submitted:"+job if op=="start" and kind=="doc" else "voucher"
+    return db.eval(script,2,"account",second,op,device,day,"100",job,kind,str(units))
 assert call("check")=="license"
 assert json.loads(call("activate"))["text"]==100000
 assert json.loads(call("activate","b"))["seats"]==2
@@ -35,13 +36,18 @@ for i in range(35):
     assert call("finish","b","test")=="ok"
 assert len(json.loads(call("balance","b"))["history"])==30
 assert call("start","b","late",12,"doc")=="ok"
-assert db.eval(script,2,"account","voucher","start","b","d","9000","next","doc","2")=="ok"
+assert db.eval(script,2,"account","submitted:next","start","b","d","9000","next","doc","2")=="ok"
 assert "late" in json.loads(db.get("account"))["jobs"]
 assert call("refund","b","late")==call("refund","b","late")=="ok"
 assert json.loads(call("balance","b"))["doc"]==49998
+assert call("start","b","late",12,"doc")=="busy"
+assert 0 < db.ttl("submitted:late") <= 7500
+assert call("start","b","done",3,"doc")=="ok"
+assert call("finish","b","done")=="ok"
+assert call("start","b","done",3,"doc")=="busy"
 admin=(Path(__file__).resolve().parents[1]/"scripts/pro-admin.mjs").read_text(encoding="utf8").split("const script=`",1)[1].split("`;",1)[0]
 assert db.eval(admin,1,"account","settle","next","9001")=="still active"
-assert json.loads(db.eval(admin,1,"account","settle","next","18000"))["doc"]==49998
+assert json.loads(db.eval(admin,1,"account","settle","next","18000"))["doc"]==49995
 assert db.eval(admin,1,"account","refund","next","18001")=="unknown or settled job"
 db.set("account",json.dumps(dict(frozen=True)))
 assert call("activate")=="frozen"

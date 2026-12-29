@@ -106,6 +106,11 @@ if op=='start' then
   if a.used[kind]+math.max(1,units)>(kind=='text' and 10000 or 20000) then return 'daily' end
   if (a.attempts or 0)>=2000 then return 'daily' end
   if (a.attempted and a.attempted[kind] or 0)+units>(kind=='text' and 20000 or 40000) then return 'daily' end
+  -- A completed or refunded document must not be submitted again with the same
+  -- two-hour upload ticket. Keep a short-lived marker beyond job settlement.
+  if kind=='doc' and units>0 then
+    if not KEYS[2] or not redis.call('SET',KEYS[2],'1','NX','EX',7500) then return 'busy' end
+  end
   a.attempts=(a.attempts or 0)+1
   a.attempted=a.attempted or {text=0,doc=0}
   a.attempted[kind]=a.attempted[kind]+units
@@ -129,6 +134,7 @@ export function wallet(send, fail, input, secret) {
   const device=digest(secret);
   async function run(op, job="", kind="", units=0) {
     const keys=[prefix+"account:"+id];
+    if(op==="start" && kind==="doc" && units>0) keys.push(prefix+"submitted:"+id+":"+job);
     if(op==="redeem"){
       if(!/^(T10|T50|D5)-[a-f0-9]{32}$/.test(code||"")) fail("voucher");
       keys.push(prefix+"voucher:"+digest(code));

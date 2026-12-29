@@ -173,4 +173,3 @@
   }
   Glossy.pro = { mount };
 })(window.Glossy);
-

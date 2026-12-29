@@ -179,4 +179,3 @@
   }
   Glossy.aiEnhance = { mount };
 })(window.Glossy);
-

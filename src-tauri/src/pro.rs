@@ -160,7 +160,9 @@ pub async fn pro_workspace(window: WebviewWindow) -> Result<Option<usize>, Strin
         let _guard = CHANGE.lock().map_err(|_| "busy")?;
         let path = PATH.get().ok_or("starting")?;
         workspace_level(path)
-    }).await.map_err(|_| "read".to_string())?
+    })
+    .await
+    .map_err(|_| "read".to_string())?
 }
 
 fn install(source: &Path, dest: &Path) -> Result<(), String> {

@@ -89,10 +89,13 @@ impl Document {
             let mut file = archive
                 .by_index(index)
                 .map_err(|error| format!("a part of the package cannot be opened: {error}"))?;
-            if file.is_dir() || !holds_text(file.name()) {
+            let name = file
+                .name()
+                .map_err(|e| format!("Invalid DOCX part name: {e}"))?
+                .into_owned();
+            if file.is_dir() || !holds_text(&name) {
                 continue;
             }
-            let name = file.name().to_string();
             let mut xml = String::new();
             Read::by_ref(&mut file)
                 .take(remaining + 1)
@@ -371,7 +374,10 @@ fn package(bytes: &[u8], rewritten: &HashMap<String, String>) -> Result<Vec<u8>,
         .map_err(|error| format!("the package cannot be opened again: {error}"))?;
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for index in 0..archive.len() {
-        let name = raw(&mut archive, index)?.name().to_string();
+        let name = raw(&mut archive, index)?
+            .name()
+            .map_err(|e| format!("Invalid DOCX part name: {e}"))?
+            .into_owned();
         match rewritten.get(&name) {
             Some(xml) => {
                 let file = archive

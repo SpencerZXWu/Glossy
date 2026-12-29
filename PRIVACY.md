@@ -4,6 +4,8 @@
 
 ## English
 
+Glossy Pro cloud activation sends the activation code and a random device credential to the relay. The shared store uses hashed identifiers for device bindings and keeps balances, usage and up to 30 ledger entries. Baidu LLM translation sends your text and supplied context via the relay. Requesting a document character count uploads the file and its name to Baidu via the relay before translation is confirmed. Comparison sends text to each selected online service. Local glossary lookup runs on this computer.
+
 With history enabled, successful LLM and comparison translations are stored locally with the source text. Document history keeps the file name and job ID, but no file content. Windows protects the query ticket and download URL for the current login. The shared credit ledger matches document activity using a random job ID and stores no filenames or download links. Opening a link passes it to your default browser, which may retain its own history.
 
 Timed copy collection is off by default. When explicitly enabled for 1, 5 or 15 minutes, Glossy samples clipboard text from other applications and appends accepted copies to the local collection. Pausing does not extend the deadline. Text stays in memory and is not automatically translated or uploaded. Unknown sources and internal copies are skipped.
@@ -58,6 +60,8 @@ The services above receive what they are sent under their own privacy policies.
 <a id="zh-cn"></a>
 
 ## 中文
+
+激活 Glossy Pro 云端额度时，客户端向中转服务发送激活码和随机设备凭据。共享数据库用哈希标识记录设备绑定，保存余额、用量和最近 30 笔额度明细。百度大模型翻译会经中转服务发送原文及填写的上下文。点击统计字数时，文件和文件名就会经中转服务上传至百度，确认后才开始翻译。多服务对比会向所选的各在线服务发送原文。术语库匹配在本机完成。
 
 开启历史记录后，大模型和多服务对比的原文与成功译文会保存在本机。文档历史保留文件名和任务编号，不保存文件内容。查询凭证和下载链接由 Windows 按当前登录用户加密。云端额度明细通过随机任务编号关联文档，不保存文件名或下载链接。打开译文链接时，默认浏览器可能另行保留访问记录。
 

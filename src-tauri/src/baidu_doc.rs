@@ -139,14 +139,13 @@ async fn check_result(
     let job = id.split('.').nth(2).ok_or("response")?;
     let data = relay(json!({"action":"result","from":from,"to":to,"id":id}))
         .await
-        .map_err(|err| {
+        .inspect_err(|err| {
             let status = match err.as_str() {
                 "ai.baidu.20101" => "expired",
                 "ai.docFailed" => "failed",
-                _ => return err,
+                _ => return,
             };
             history::update_document(app, job, status, String::new());
-            err
         })?;
     if data["pending"] == true {
         return Ok(None);
@@ -164,7 +163,6 @@ async fn check_result(
 #[tauri::command]
 pub async fn document_baidu(
     window: WebviewWindow,
-    state: State<'_, Arc<AppState>>,
     action: String,
     from: String,
     to: String,
@@ -175,6 +173,7 @@ pub async fn document_baidu(
     if window.label() != crate::MAIN_LABEL || !crate::pro::has_documents() {
         return Err("locked".into());
     }
+    let state = window.state::<Arc<AppState>>();
     let settings = state.settings();
     if settings.service() == Service::Offline {
         return Err("config".into());

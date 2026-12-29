@@ -221,4 +221,3 @@
   }
   Glossy.compare = { mount };
 })(window.Glossy);
-
