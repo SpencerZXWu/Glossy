@@ -227,7 +227,7 @@
     "guide.sampleOwn": "The quick brown fox jumps over the lazy dog",
 
     "master.title": "Enable text selection translation",
-    "master.hint": "Select text and click the icon to see its translation.",
+    "master.hint": "Turning this on enables both mouse gestures. The translation shortcut works even when both are off.",
     "option.drag": "Show the icon after dragging to select",
     "option.doubleClick": "Show the icon after double-clicking a word",
     "option.restoreClipboard": "Restore the clipboard after reading a selection",
@@ -948,7 +948,7 @@
     "guide.sampleOwn": "敏捷的棕色狐狸跳过了那只懒狗",
 
     "master.title": "开启划词翻译",
-    "master.hint": "选中文字后，点击旁边的图标查看译文。",
+    "master.hint": "开启时同时勾选拖动和双击。两项都取消后自动关闭，仍可用快捷键翻译。",
     "option.drag": "拖动选中文字时显示图标",
     "option.doubleClick": "双击选词时显示图标",
     "option.restoreClipboard": "取词后恢复剪贴板内容",

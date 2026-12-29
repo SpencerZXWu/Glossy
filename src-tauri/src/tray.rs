@@ -228,22 +228,9 @@ fn translate_clipboard(app: &AppHandle) {
     let state = state.inner().clone();
     let settings = state.settings();
     let language = settings::resolve_ui_language(settings.ui_lang);
-    // A click that does nothing at all reads as a broken menu, so either reason
-    // it could not go ahead is said in the card the user was expecting.
-    if !settings.enabled {
-        crate::popup::fail(app, translations_off(language));
-        return;
-    }
     let text = crate::platform::clipboard::read_text().unwrap_or_default();
     if !crate::selection::translate_text(app, &state, &text) {
         crate::popup::fail(app, nothing_to_translate(language));
-    }
-}
-
-fn translations_off(language: UiLanguage) -> &'static str {
-    match language {
-        UiLanguage::Chinese => "翻译已经关掉了，先在设置里打开 Glossy 再试。",
-        _ => "Translation is switched off — turn Glossy on in the settings first.",
     }
 }
 

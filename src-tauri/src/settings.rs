@@ -703,7 +703,7 @@ pub struct Settings {
     /// Version of the format this file was written in, so a later release can
     /// tell what it has to migrate and an older one what it cannot read.
     pub format_version: u32,
-    /// Master switch for the select-to-translate feature.
+    /// Master switch for mouse triggers. Explicit shortcuts remain available.
     pub enabled: bool,
     /// Trigger when the mouse drags across text.
     pub trigger_on_drag: bool,
@@ -1351,6 +1351,11 @@ impl Settings {
     }
 
     pub fn sanitized(mut self) -> Settings {
+        // Older files may retain checked triggers while the master is off.
+        self.trigger_on_drag &= self.enabled;
+        self.trigger_on_double_click &= self.enabled;
+        self.enabled = self.trigger_on_drag || self.trigger_on_double_click;
+
         self.disabled_motion.retain(|name| {
             matches!(
                 name.as_str(),
@@ -1557,7 +1562,25 @@ mod tests {
         s.ocr_auto_translate = true;
         let saved = Settings::parse(&serde_json::to_string(&s).unwrap());
         assert!(!saved.trigger_on_drag && !saved.trigger_on_double_click);
-        assert!(saved.enabled && saved.ocr_auto_translate);
+        assert!(!saved.enabled);
+        assert!(saved.ocr_auto_translate);
+    }
+
+    #[test]
+    fn selection_switch_tracks_mouse_triggers() {
+        let off = Settings::parse(r#"{"enabled":false}"#);
+        assert!(!off.enabled && !off.trigger_on_drag && !off.trigger_on_double_click);
+        for (drag, double_click) in [(true, false), (false, true), (true, true)] {
+            let settings = Settings {
+                trigger_on_drag: drag,
+                trigger_on_double_click: double_click,
+                ..Settings::default()
+            }
+            .sanitized();
+            assert!(settings.enabled);
+            assert_eq!(settings.trigger_on_drag, drag);
+            assert_eq!(settings.trigger_on_double_click, double_click);
+        }
     }
 
     #[test]

@@ -160,7 +160,7 @@ fn save_settings(
     // have just been recorded or cleared.
     tray::refresh(&app);
 
-    if !settings.enabled {
+    if before.enabled && !settings.enabled {
         popup::hide(&app);
     }
     // The accelerator lives on the hook thread, which re-reads it on demand.

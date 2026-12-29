@@ -15,7 +15,6 @@
 
   const els = {
     enabled: $("enabled"),
-    options: $("options"),
     triggerOnDrag: $("triggerOnDrag"),
     triggerOnDoubleClick: $("triggerOnDoubleClick"),
     ocrAutoTranslate: $("ocrAutoTranslate"),
@@ -690,8 +689,14 @@
    * Both are read from the same stored setting, so they cannot disagree.
    */
   function setEnabled(value) {
+    els.triggerOnDrag.checked = value;
+    els.triggerOnDoubleClick.checked = value;
+    syncSelectionSwitch();
+  }
+
+  function syncSelectionSwitch() {
+    const value = els.triggerOnDrag.checked || els.triggerOnDoubleClick.checked;
     els.enabled.checked = value;
-    els.options.dataset.disabled = String(!value);
     els.status.setAttribute("aria-checked", String(value));
     scheduleSave();
     // The switch is the state the dot is showing, so it is redrawn at once
@@ -2408,7 +2413,6 @@
     els.uiLang.value = next.uiLang === "zh" || next.uiLang === "en" ? next.uiLang : "system";
     guideSeen = !!next.guideSeen;
     Glossy.i18n.set(els.uiLang.value);
-    els.options.dataset.disabled = String(!next.enabled);
     applyLanguage();
   }
 
@@ -2885,7 +2889,8 @@
     els.selectionHint.textContent = "";
   }
 
-  els.options.addEventListener("change", scheduleSave);
+  els.triggerOnDrag.addEventListener("change", syncSelectionSwitch);
+  els.triggerOnDoubleClick.addEventListener("change", syncSelectionSwitch);
   els.enabled.addEventListener("change", () => setEnabled(els.enabled.checked));
   els.status.addEventListener("click", () => setEnabled(!els.enabled.checked));
   els.guideClose.addEventListener("click", closeGuide);
