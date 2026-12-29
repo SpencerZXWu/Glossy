@@ -47,6 +47,46 @@ impl Image {
         }
     }
 
+    /// Recover faint UI text before detection and word-gap measurement.
+    /// Ignore isolated outliers and avoid amplifying nearly flat backgrounds.
+    pub fn enhance_faint_text(&mut self) {
+        let mut histogram = [0usize; 256];
+        let brightness = |p: &[u8]| (p[0] as usize + 2 * p[1] as usize + p[2] as usize) / 4;
+        for pixel in self.data.chunks_exact(3) {
+            histogram[brightness(pixel)] += 1;
+        }
+        let count = self.data.len() / 3;
+        let percentile = |rank: usize| {
+            let mut total = 0;
+            histogram
+                .iter()
+                .position(|&n| {
+                    total += n;
+                    total > rank
+                })
+                .unwrap_or(0)
+        };
+        let low = percentile(count / 200);
+        let high = percentile(count.saturating_sub(1 + count / 200));
+        let range = high.saturating_sub(low);
+        if range < 16 {
+            return;
+        }
+
+        // Put the dominant background at the light end for both UI themes.
+        let median = percentile(count / 2);
+        let dark = median <= (low + high) / 2;
+        // Keep ordinary high-contrast images intact. A solid dark panel can
+        // still benefit from reversing polarity before reading tiny strokes.
+        if range > 112 && !(median < 80 && histogram[median] > count / 2) {
+            return;
+        }
+        for pixel in self.data.chunks_exact_mut(3) {
+            let level = ((brightness(pixel).clamp(low, high) - low) * 255 / range) as u8;
+            pixel.fill(if dark { 255 - level } else { level });
+        }
+    }
+
     fn at(&self, x: usize, y: usize) -> [u8; 3] {
         let start = (y * self.width + x) * 3;
         [self.data[start], self.data[start + 1], self.data[start + 2]]
@@ -754,6 +794,28 @@ mod tests {
         assert!(quad_contains(&quad, 4, 2));
         assert!(!quad_contains(&quad, 9, 2));
         assert!(!quad_contains(&quad, 4, 5));
+    }
+
+    #[test]
+    fn faint_and_dark_mode_text_get_dark_strokes() {
+        for (bg, ink) in [(232, 198), (28, 62), (12, 243)] {
+            let mut image = Image::from_bgra(&[bg, bg, bg, 255].repeat(1000), 100, 10);
+            image.data[..300].fill(ink);
+            image.data[300..303].fill(255);
+            image.enhance_faint_text();
+            assert_eq!(&image.data[..3], &[0; 3]);
+            assert_eq!(&image.data[303..306], &[255; 3]);
+        }
+    }
+
+    #[test]
+    fn high_contrast_and_nearly_flat_images_are_unchanged() {
+        for ink in [10, 245, 250] {
+            let mut image = Image::from_bgra(&[250, 250, 250, 255, ink, ink, ink, 255], 2, 1);
+            let before = image.data.clone();
+            image.enhance_faint_text();
+            assert_eq!(image.data, before);
+        }
     }
 
     #[test]

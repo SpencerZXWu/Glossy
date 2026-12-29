@@ -241,7 +241,8 @@ pub fn recognize(
         }
     }
 
-    let image = Image::from_bgra(pixels, width as usize, height as usize);
+    let mut image = Image::from_bgra(pixels, width as usize, height as usize);
+    image.enhance_faint_text();
     // Every language reads the same boxes, so they are found once.
     let detector = loaded
         .detect
@@ -747,7 +748,8 @@ mod tests {
         let size = stem.rsplit_once('-').unwrap().1;
         let (width, height) = size.split_once('x').unwrap();
         let pixels = std::fs::read(&sample).unwrap();
-        let image = Image::from_bgra(&pixels, width.parse().unwrap(), height.parse().unwrap());
+        let mut image = Image::from_bgra(&pixels, width.parse().unwrap(), height.parse().unwrap());
+        image.enhance_faint_text();
         let paths = models::Paths {
             dll: files.join("onnxruntime.dll"),
             det: files.join("ch_PP-OCRv4_det_mobile.onnx"),
