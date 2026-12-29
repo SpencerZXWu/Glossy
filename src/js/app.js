@@ -18,6 +18,7 @@
     options: $("options"),
     triggerOnDrag: $("triggerOnDrag"),
     triggerOnDoubleClick: $("triggerOnDoubleClick"),
+    ocrAutoTranslate: $("ocrAutoTranslate"),
     restoreClipboard: $("restoreClipboard"),
     showOriginal: $("showOriginal"),
     autostart: $("autostart"),
@@ -2357,6 +2358,7 @@
     els.enabled.checked = !!next.enabled;
     els.triggerOnDrag.checked = !!next.triggerOnDrag;
     els.triggerOnDoubleClick.checked = !!next.triggerOnDoubleClick;
+    els.ocrAutoTranslate.checked = !!next.ocrAutoTranslate;
     els.restoreClipboard.checked = !!next.restoreClipboard;
     els.showOriginal.checked = !!next.showOriginal;
     els.autostart.checked = !!next.autostart;
@@ -2430,6 +2432,7 @@
       enabled: els.enabled.checked,
       triggerOnDrag: els.triggerOnDrag.checked,
       triggerOnDoubleClick: els.triggerOnDoubleClick.checked,
+      ocrAutoTranslate: els.ocrAutoTranslate.checked,
       restoreClipboard: els.restoreClipboard.checked,
       showOriginal: els.showOriginal.checked,
       autostart: els.autostart.checked,
@@ -3044,6 +3047,7 @@
     els.fallbackEnabled,
     els.historyLimit,
     els.checkUpdates,
+    els.ocrAutoTranslate,
     els.subtitleSourceLang,
     els.subtitleTargetLang,
     els.subtitlePack,

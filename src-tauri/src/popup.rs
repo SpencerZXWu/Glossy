@@ -315,20 +315,21 @@ pub fn reveal(
 #[serde(rename_all = "camelCase")]
 pub struct RecognizedPayload {
     pub text: String,
+    pub auto_translate: bool,
 }
 
-/// Tells the card that a screenshot has been read, and stops there.
-///
-/// The reading is done — on this machine, at no cost to anything — and what
-/// comes next is the reader's decision rather than the app's: the card holds the
-/// text that was read, and the one button on it starts a provider. Dragging a
-/// rectangle is a request to read it, not to spend the day's characters on
-/// whatever happened to be inside it.
-pub fn reveal_recognized(app: &AppHandle, _state: &AppState, text: String) {
+/// Only a new capture can request automatic translation.
+pub fn reveal_recognized(app: &AppHandle, text: String, auto_translate: bool) {
     let Some(window) = popup_window(app) else {
         return;
     };
-    let _ = window.emit("glossy://recognized", RecognizedPayload { text });
+    let _ = window.emit(
+        "glossy://recognized",
+        RecognizedPayload {
+            text,
+            auto_translate,
+        },
+    );
 }
 
 /// Shows a card that says why there is no translation, where the pointer is.

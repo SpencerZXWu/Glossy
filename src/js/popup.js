@@ -1093,8 +1093,8 @@
     closeServiceMenu();
   });
 
-  // Keep the screenshot local until explicit confirmation.
-  async function showRecognized(recognized) {
+  // Only a fresh capture can skip review. Settings and service changes redraw locally.
+  async function showRecognized(recognized, capture = null) {
     const value = String(recognized || "").trim();
     if (!value) return;
 
@@ -1113,6 +1113,7 @@
     headword.textContent = value;
     langbar.hidden = true;
     document.body.dataset.state = "recognized";
+    if (capture?.autoTranslate === true) return run(value, false);
     Glossy.render.recognized(
       content,
       { sourceText: value },
@@ -1127,13 +1128,15 @@
     size = { width: 0, height: 0 };
     await place(false);
     if (mine !== ticket) return;
-    // No auto-close is scheduled: the reader is being asked a question, and a
-    // card that takes itself away before it is answered is worse than no card.
+    if (capture) {
+      await Glossy.invoke("popup_take_focus").catch(() => {});
+      if (mine === ticket) content.querySelector(".original")?.focus({ preventScroll: true });
+    }
   }
 
   Glossy.listen("glossy://recognized", (event) => {
     const payload = (event && event.payload) || {};
-    showRecognized(payload.text);
+    showRecognized(payload.text, payload);
   });
 
   Glossy.listen("glossy://selection", (event) => {

@@ -514,6 +514,8 @@
     "panel.ocr": "Screenshot translation",
     "ocr.panelHint": "Drag to select text, then copy or translate it. Press Esc or right-click to cancel.",
     "ocr.run": "Take a screenshot",
+    "ocr.auto": "Translate immediately after recognition",
+    "ocr.autoHint": "Online services receive the recognized text without review. Copy screen text is unaffected.",
     "ocr.shortcut": "The shortcut works in every program, without opening this window first.",
 
     "panel.document": "Document translation",
@@ -1252,6 +1254,8 @@
     "panel.ocr": "截图翻译",
     "ocr.panelHint": "拖动框选文字，识别后可复制或翻译。按 Esc 或右键取消。",
     "ocr.run": "截取屏幕",
+    "ocr.auto": "截图识别后直接翻译",
+    "ocr.autoHint": "开启后跳过校对，使用在线翻译时会直接发送识别出的文字。「截图复制」不受影响。",
     "ocr.shortcut": "该快捷键在任何程序中都有效，无须先打开本窗口。",
 
     "panel.document": "文档翻译",

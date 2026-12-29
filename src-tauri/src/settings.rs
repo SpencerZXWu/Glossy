@@ -799,6 +799,8 @@ pub struct Settings {
     pub hotkey_ocr: String,
     /// Copy recognized text without opening a translation card.
     pub hotkey_ocr_copy: String,
+    /// Skip review for screenshot translation. Copy-only captures stay local.
+    pub ocr_auto_translate: bool,
     /// Local translation shortcut for the main editor and popup original.
     pub confirm_key: String,
     /// Which languages the on-machine recogniser may read with.
@@ -884,6 +886,7 @@ impl Default for Settings {
             hotkey_ocr: "Ctrl+Alt+Q".to_string(),
             hotkey_ocr_copy: "Ctrl+Alt+W".to_string(),
             confirm_key: DEFAULT_CONFIRM_KEY.to_string(),
+            ocr_auto_translate: false,
             ocr_packs: vec![crate::ocr::models::DEFAULT_PACK.to_string()],
             developer_mode: false,
             subtitle_source_lang: "auto".to_string(),
@@ -1416,9 +1419,6 @@ impl Settings {
         if self.cloud_id.is_empty() {
             self.cloud_id = crate::translate::new_install_id();
         }
-        if !self.trigger_on_drag && !self.trigger_on_double_click {
-            self.trigger_on_drag = true;
-        }
         // The reader's own credentials: trimmed here so nothing downstream has
         // to, and held against the same rule the window uses to decide whether
         // the entry is worth offering.
@@ -1548,6 +1548,16 @@ mod tests {
         for value in usable {
             assert_eq!(confirm_key(value), value, "{value} should be kept");
         }
+    }
+
+    #[test]
+    fn keyboard_only_settings_survive_reload() {
+        let mut s = Settings::parse(r#"{"triggerOnDrag":false,"triggerOnDoubleClick":false}"#);
+        assert!(!s.ocr_auto_translate);
+        s.ocr_auto_translate = true;
+        let saved = Settings::parse(&serde_json::to_string(&s).unwrap());
+        assert!(!saved.trigger_on_drag && !saved.trigger_on_double_click);
+        assert!(saved.enabled && saved.ocr_auto_translate);
     }
 
     #[test]

@@ -43,8 +43,8 @@ Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选�
 
 ## 使用方法
 
-- **划词**。双击单词或拖动选中文字，点击 Glossy 图标。默认忽略不足两个字符的选区。
-- **截图**。按 Ctrl + Alt + Q 框选文字。检查识别结果后选择复制或翻译。如果内容敏感，请先确认已选择离线翻译。
+- **划词**。双击单词或拖动选中文字，点击 Glossy 图标。默认忽略不足两个字符的选区。如只想用快捷键，保留划词翻译总开关，取消勾选拖动和双击两项。
+- **截图**。按 Ctrl + Alt + Q 框选文字。默认可先校对，再按 Enter 或自定义确认键翻译。开启「截图识别后直接翻译」后，在线服务将直接收到识别文字。只想复制文字时，按 Ctrl + Alt + W 框选。
 - **输入**。在「文本翻译」中按 Enter 翻译，Shift + Enter 换行。Ctrl + Alt + C 翻译选区，未选中时翻译剪贴板。
 - **片段收集**。从不同页面复制文字，在「片段收集」主动追加、编辑、排序并预览，准备好后点击「翻译全部」。支持本地整理和最近 20 次撤销，片段退出后清空，单次翻译上限 1800 字符。详见[收集指南](https://spencerzxwu.github.io/Glossy/guide.html#collection)。
 - **限时复制收集**。在「片段收集」主动开启 1、5 或 15 分钟会话，支持暂停、继续和到期结束。收集到的文字只追加到本地列表，不自动翻译。详见[复制收集指南](https://spencerzxwu.github.io/Glossy/guide.html#copy-session)。
@@ -64,7 +64,7 @@ Glossy is a free, open-source translation tool for Windows 11 x64. Select text a
 
 | Mode | Getting started |
 | --- | --- |
-| Local OCR | Download the recognition engine and languages in Resources. Press Ctrl + Alt + Q to select a screen region. Images stay on the computer. Translating the recognized text uses the selected service. |
+| Local OCR | Download the recognition engine and languages in Resources. Press Ctrl + Alt + Q to select a screen region. Images stay on the computer. Press Enter to translate after review. Optional automatic translation sends recognized text directly to the selected service. Use Ctrl + Alt + W to copy only. |
 | Online translation | Select Baidu, Youdao, DeepSeek or Caiyun Translate. Select text or type and press Enter. Online providers receive the text and public services have usage limits. |
 | Offline translation | Download the English-to-Chinese or Chinese-to-English pack, then select Offline. Text stays on the device. No online dictionary or automatic online retry is used. |
 
