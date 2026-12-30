@@ -21,7 +21,7 @@ use std::time::Duration;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Media::Speech::{
     ISpObjectToken, ISpObjectTokenCategory, ISpVoice, SpObjectTokenCategory, SpVoice, SPCAT_VOICES,
-    SPF_ASYNC, SPF_PURGEBEFORESPEAK, SPRS_IS_SPEAKING, SPVOICESTATUS,
+    SPF_ASYNC, SPF_IS_NOT_XML, SPF_PURGEBEFORESPEAK, SPRS_IS_SPEAKING, SPVOICESTATUS,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -48,6 +48,7 @@ enum Command {
         text: String,
         rate: i32,
         language: Option<String>,
+        preferred: String,
         /// The reading this command starts, so a report about it cannot be
         /// mistaken for a report about a later one.
         reading: u64,
@@ -124,7 +125,13 @@ fn send(command: Command) {
 /// `language` is the language of the translation, used to pick a voice that
 /// pronounces it; the default voice is kept when the machine has no voice for
 /// it. `rate` is SAPI's own -10..10 adjustment, where 0 is normal speed.
-pub fn speak(text: &str, rate: i32, language: Option<&str>) -> Result<(), String> {
+pub fn speak(
+    text: &str,
+    rate: i32,
+    language: Option<&str>,
+    en: &str,
+    zh: &str,
+) -> Result<(), String> {
     let text = text.trim();
     if text.is_empty() {
         return Err("there is nothing to read".to_string());
@@ -133,7 +140,14 @@ pub fn speak(text: &str, rate: i32, language: Option<&str>) -> Result<(), String
     // Reported before the worker picks the command up, so the card never sees a
     // quiet voice in the gap between asking and hearing anything.
     speaking().store(true, Ordering::SeqCst);
+    let language = reading_language(text, language);
+    let preferred = match language.and_then(primary_language_id) {
+        Some(9) => en,
+        Some(4) => zh,
+        _ => "",
+    };
     send(Command::Speak {
+        preferred: preferred.to_owned(),
         text: text.to_string(),
         rate,
         language: language.map(str::to_string),
@@ -144,6 +158,22 @@ pub fn speak(text: &str, rate: i32, language: Option<&str>) -> Result<(), String
         settle(reading);
     }
     ready
+}
+
+// Providers sometimes omit the detected source language. Keep numbers and
+// punctuation with their sentence, and respect any explicit language.
+fn reading_language<'a>(text: &str, language: Option<&'a str>) -> Option<&'a str> {
+    if let Some(tag) = language.filter(|tag| !matches!(*tag, "" | "auto" | "und")) {
+        return Some(tag);
+    }
+    let mut latin = false;
+    for letter in text.chars().filter(|c| c.is_alphabetic()) {
+        if !letter.is_ascii() {
+            return None;
+        }
+        latin = true;
+    }
+    latin.then_some("en")
 }
 
 /// Stops the reading that is in progress.
@@ -212,9 +242,19 @@ fn worker(receiver: Receiver<Command>) {
                 text,
                 rate,
                 language,
+                preferred,
                 reading,
             } => {
-                match unsafe { speak_with(&voice, &mut voices, &text, rate, language.as_deref()) } {
+                match unsafe {
+                    speak_with(
+                        &voice,
+                        &mut voices,
+                        &text,
+                        rate,
+                        language.as_deref(),
+                        &preferred,
+                    )
+                } {
                     Err(error) => {
                         note!("Glossy could not read the translation out loud: {error}");
                         settle(reading);
@@ -234,6 +274,8 @@ fn worker(receiver: Receiver<Command>) {
             }
         }
     }
+    drop(voices);
+    drop(voice);
     unsafe { CoUninitialize() };
     vitals::voice_released();
 }
@@ -282,7 +324,7 @@ fn purge_flag() -> u32 {
 
 /// Flags that queue the text and drop what is queued before it.
 fn speak_flags() -> u32 {
-    (SPF_ASYNC.0 | SPF_PURGEBEFORESPEAK.0) as u32
+    (SPF_ASYNC.0 | SPF_PURGEBEFORESPEAK.0 | SPF_IS_NOT_XML.0) as u32
 }
 
 /// Initialises COM on this thread and creates the voice.
@@ -301,18 +343,29 @@ unsafe fn speak_with(
     text: &str,
     rate: i32,
     language: Option<&str>,
+    preferred: &str,
 ) -> windows::core::Result<()> {
-    if let Some(language) = language {
-        if let Some(token) = cached_voice(cache, language)? {
-            voice.SetVoice(&token)?;
-        }
-    }
-    voice.SetRate(rate.clamp(-10, 10))?;
-    // Drop the previous reading before queueing this one.
     voice.Speak(PCWSTR::null(), purge_flag(), None)?;
+    select_voice(voice, cache, language, preferred)?;
+    voice.SetRate(rate.clamp(-10, 10))?;
     let mut wide: Vec<u16> = text.encode_utf16().collect();
     wide.push(0);
     voice.Speak(PCWSTR(wide.as_ptr()), speak_flags(), None)
+}
+
+// Remember the system default before switching. A missing language should
+// never inherit the previous translation's voice.
+unsafe fn select_voice(
+    voice: &ISpVoice,
+    cache: &mut HashMap<String, ISpObjectToken>,
+    language: Option<&str>,
+    preferred: &str,
+) -> windows::core::Result<()> {
+    if !cache.contains_key("") {
+        cache.insert(String::new(), voice.GetVoice()?);
+    }
+    let token = cached_voice(cache, language.unwrap_or_default(), preferred)?;
+    voice.SetVoice(token.as_ref().unwrap_or(&cache[""]))
 }
 
 /// Finds the voice for `language` once and remembers it, so the token list is
@@ -320,24 +373,63 @@ unsafe fn speak_with(
 unsafe fn cached_voice(
     cache: &mut HashMap<String, ISpObjectToken>,
     language: &str,
+    preferred: &str,
 ) -> windows::core::Result<Option<ISpObjectToken>> {
-    if let Some(token) = cache.get(language) {
+    let Some(wanted) = primary_language_id(language) else {
+        return Ok(None);
+    };
+    let key = format!("{wanted}:{preferred}");
+    if let Some(token) = cache.get(&key) {
         return Ok(Some(token.clone()));
     }
     // The machine has no voice for this language: the one that is already
     // installed is a better answer than silence.
-    let Some(token) = voice_for(language)? else {
+    let Some(token) = voice_for(wanted, preferred)? else {
         return Ok(None);
     };
-    cache.insert(language.to_string(), token.clone());
+    cache.retain(|k, _| !k.starts_with(&format!("{wanted}:")));
+    cache.insert(key, token.clone());
     Ok(Some(token))
 }
 
 /// The installed voice whose language matches `language`, if there is one.
-unsafe fn voice_for(language: &str) -> windows::core::Result<Option<ISpObjectToken>> {
-    let Some(wanted) = primary_language_id(language) else {
-        return Ok(None);
-    };
+unsafe fn voice_for(wanted: u16, preferred: &str) -> windows::core::Result<Option<ISpObjectToken>> {
+    let mut fallback = None;
+    for (name, langs, token) in installed()? {
+        if !lcid_matches(&langs, wanted) {
+            continue;
+        }
+        if preferred.is_empty() || name == preferred {
+            return Ok(Some(token));
+        }
+        fallback.get_or_insert(token);
+    }
+    Ok(fallback)
+}
+
+pub fn list_voices() -> Result<Vec<(String, String)>, String> {
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+            .ok()
+            .map_err(|_| "voice")?;
+        let result = installed().map(|voices| {
+            let mut rows = Vec::new();
+            for (name, langs, _) in voices {
+                for (tag, id) in [("en", 9), ("zh", 4)] {
+                    if !name.is_empty() && lcid_matches(&langs, id) {
+                        rows.push((tag.to_string(), name.clone()));
+                    }
+                }
+            }
+            rows
+        });
+        CoUninitialize();
+        result.map_err(|_| "voice".into())
+    }
+}
+
+unsafe fn installed() -> windows::core::Result<Vec<(String, String, ISpObjectToken)>> {
+    let mut rows = Vec::new();
     let category: ISpObjectTokenCategory =
         CoCreateInstance(&SpObjectTokenCategory, None, CLSCTX_ALL)?;
     category.SetId(SPCAT_VOICES, false)?;
@@ -346,14 +438,25 @@ unsafe fn voice_for(language: &str) -> windows::core::Result<Option<ISpObjectTok
     tokens.GetCount(&mut count)?;
     for index in 0..count {
         let token = tokens.Item(index)?;
-        let Ok(value) = token.GetStringValue(windows::core::w!("Language")) else {
+        // Desktop SAPI voices store Language under Attributes, not on the token.
+        let key = windows::core::w!("Language");
+        let Ok(value) = token
+            .OpenKey(windows::core::w!("Attributes"))
+            .and_then(|attributes| attributes.GetStringValue(key))
+            .or_else(|_| token.GetStringValue(key))
+        else {
             continue;
         };
-        if take_pwstr(value).is_some_and(|text| lcid_matches(&text, wanted)) {
-            return Ok(Some(token));
+        if let Some(langs) = take_pwstr(value) {
+            let name = token
+                .GetStringValue(PCWSTR::null())
+                .ok()
+                .and_then(|p| take_pwstr(p))
+                .unwrap_or_default();
+            rows.push((name, langs, token));
         }
     }
-    Ok(None)
+    Ok(rows)
 }
 
 /// Copies a string the API allocated and releases it again.
@@ -459,6 +562,61 @@ fn primary_language_id(language: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numbers_and_symbols_keep_the_sentence_language() {
+        for sentence in [
+            "there are 5 apples",
+            "Save 12.5% today!",
+            "It costs $3.50",
+            "5 < 7 is true",
+        ] {
+            assert_eq!(reading_language(sentence, Some("auto")), Some("en"));
+            assert_eq!(reading_language(sentence, None), Some("en"));
+        }
+        assert_eq!(reading_language("50%", Some("en-US")), Some("en-US"));
+        assert_eq!(reading_language("50%", None), None);
+        assert_eq!(reading_language("Il y a 5 pommes", Some("fr")), Some("fr"));
+        assert_eq!(
+            reading_language("有 5 个苹果", Some("zh-CN")),
+            Some("zh-CN")
+        );
+        assert_eq!(reading_language("苹果 5 kg", None), None);
+    }
+
+    #[test]
+    #[ignore = "requires installed Chinese and English Windows SAPI voices"]
+    fn windows_switches_from_chinese_to_english_without_playback() {
+        unsafe {
+            let choices = list_voices().unwrap();
+            let english = choices.iter().find(|(lang, _)| lang == "en").unwrap();
+            let voice = create_voice().unwrap();
+            let mut cache = HashMap::new();
+            for (text, lang, expected) in [
+                ("有 5 个苹果", "zh-CN", 4),
+                ("there are 5 apples", "auto", 9),
+            ] {
+                let tag = reading_language(text, Some(lang)).unwrap();
+                select_voice(&voice, &mut cache, Some(tag), "").unwrap();
+                let selected = voice.GetVoice().unwrap();
+                let attrs = selected.OpenKey(windows::core::w!("Attributes")).unwrap();
+                let value =
+                    take_pwstr(attrs.GetStringValue(windows::core::w!("Language")).unwrap())
+                        .unwrap();
+                assert!(lcid_matches(&value, expected));
+            }
+            select_voice(&voice, &mut cache, Some("en"), &english.1).unwrap();
+            let selected = voice.GetVoice().unwrap();
+            assert_eq!(
+                take_pwstr(selected.GetStringValue(PCWSTR::null()).unwrap()).unwrap(),
+                english.1
+            );
+            drop(selected);
+            drop(cache);
+            drop(voice);
+            CoUninitialize();
+        }
+    }
 
     #[test]
     fn a_voice_is_matched_by_the_language_of_the_translation() {

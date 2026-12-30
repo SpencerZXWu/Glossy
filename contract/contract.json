@@ -51,6 +51,8 @@
     "triggerOnDrag",
     "uiLang",
     "unitsEnabled",
+    "voiceEn",
+    "voiceZh",
     "wordSentence"
   ],
   "ipcCommands": [
@@ -134,6 +136,7 @@
     "popup_set_replace",
     "popup_sync_anchor",
     "popup_take_focus",
+    "preview_voice",
     "pro_capabilities",
     "pro_credit",
     "pro_glossary_preview",
@@ -157,6 +160,7 @@
     "set_window_theme",
     "show_popup",
     "speaking",
+    "speech_voices",
     "stop_speaking",
     "subtitle_edit_apply",
     "subtitle_edit_cancel",

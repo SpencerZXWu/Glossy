@@ -149,7 +149,7 @@ impl Request<'_> {
     }
 }
 
-// Only retry a broken TLS handshake to the original host. Never replay a
+// Only retry a transient connection failure to the original host. Never replay a
 // translation after a response, a read timeout, or an ambiguous write failure.
 async fn send_relay(call: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
     let (client, request) = call.build_split();
@@ -164,7 +164,7 @@ async fn send_relay(call: reqwest::RequestBuilder) -> reqwest::Result<reqwest::R
     };
     if !error.is_connect()
         || error.url() != Some(request.url())
-        || !handshake_interrupted(&super::describe(&error))
+        || !connection_interrupted(&super::describe(&error))
     {
         return Err(error);
     }
@@ -172,7 +172,7 @@ async fn send_relay(call: reqwest::RequestBuilder) -> reqwest::Result<reqwest::R
     if started.elapsed() + delay >= super::REQUEST_TIMEOUT {
         return Err(error);
     }
-    note!("glossy: TLS handshake interrupted, retrying relay connection once");
+    note!("glossy: connection interrupted, retrying relay connection once");
     tokio::time::sleep(delay).await;
     let mut retry = request;
     let Some(left) = super::REQUEST_TIMEOUT.checked_sub(started.elapsed()) else {
@@ -182,8 +182,16 @@ async fn send_relay(call: reqwest::RequestBuilder) -> reqwest::Result<reqwest::R
     client.execute(retry).await
 }
 
-fn handshake_interrupted(message: &str) -> bool {
-    message.contains("unexpected EOF during handshake")
+fn connection_interrupted(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    [
+        "unexpected eof during handshake",
+        "connection reset by peer",
+        "os error 10054",
+        "os error 10053",
+    ]
+    .iter()
+    .any(|part| message.contains(part))
 }
 
 /// Both windows share a short-lived capability list. Older relays do not
@@ -676,8 +684,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_observed_tls_interruption_is_retryable() {
-        assert!(handshake_interrupted(
+    fn only_transient_connection_failures_are_retryable() {
+        assert!(connection_interrupted("connection reset (os error 10054)"));
+        assert!(connection_interrupted(
             "client error (Connect): unexpected EOF during handshake"
         ));
         for error in [
@@ -686,7 +695,7 @@ mod tests {
             "operation timed out",
             "HTTP 429",
         ] {
-            assert!(!handshake_interrupted(error));
+            assert!(!connection_interrupted(error));
         }
     }
 

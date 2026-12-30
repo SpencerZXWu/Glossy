@@ -3339,3 +3339,19 @@ input:focus-visible {
 }
 #compareSwap svg, #documentSwap svg { width: 22px; height: 22px; }
 #documentState { overflow-wrap: anywhere; }
+
+/* Keep settings labels, controls and explanatory notes on a shared rhythm. */
+:is(#page-reading,#page-general,#page-appearance,#page-language,#page-resources,#page-backup) .panel > :is(.grid,.options,.field,.row,.demo-actions) + :is(.field,.grid,.options,.demo-actions,.row) {
+  margin-block-start: var(--g-space-8);
+}
+:is(#page-reading,#page-general,#page-appearance,#page-language,#page-resources,#page-backup) .panel .options {
+  gap: var(--g-space-6);
+}
+:is(#page-reading,#page-general,#page-appearance,#page-language,#page-resources,#page-backup) .panel label {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.voice-panel .voice-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: var(--g-space-8); }
+.voice-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; gap:var(--g-space-4); }
+.voice-row select { min-width:0; width:100%; }
+.voice-row .ghost-button { min-height:36px; margin:0; color:var(--accent); }

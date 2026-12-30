@@ -50,6 +50,8 @@ local function save()
 end
 a.devices=a.devices or {}
 a.jobs=a.jobs or {}
+-- Requests can arrive out of order across Beijing midnight.
+if a.day and day<a.day then day=a.day end
 if a.day~=day then a.day=day a.used={text=0,doc=0} a.attempted=nil a.attempts=0 end
 local function count(tbl)
   local n=0
@@ -58,7 +60,7 @@ local function count(tbl)
 end
 if op=='finish' or op=='refund' then
   local j=a.jobs[job]
-  if j then
+  if j and (not ARGV[8] or ARGV[8]=='' or j.attempt==ARGV[8]) then
     if op=='refund' then
       a[j.kind]=a[j.kind]+j.units
       record("refund",j.kind,j.units)
@@ -117,7 +119,7 @@ if op=='start' then
   a[kind]=a[kind]-units
   record("debit",kind,-units)
   a.used[kind]=a.used[kind]+units
-  a.jobs[job]={kind=kind,units=units,day=day,expires=now+((kind=='doc' and units>0) and 7200 or 60)}
+  a.jobs[job]={attempt=ARGV[8],kind=kind,units=units,day=day,expires=now+((kind=='doc' and units>0) and 7200 or 60)}
   save()
   return 'ok'
 end
@@ -132,7 +134,7 @@ export function wallet(send, fail, input, secret) {
   const id=action==="activate"?digest(code):account;
   if(typeof id!=="string"||!/^[a-f0-9]{64}$/.test(id)) fail("license");
   const device=digest(secret);
-  async function run(op, job="", kind="", units=0) {
+  async function run(op, job="", kind="", units=0, attempt="") {
     const keys=[prefix+"account:"+id];
     if(op==="start" && kind==="doc" && units>0) keys.push(prefix+"submitted:"+id+":"+job);
     if(op==="redeem"){
@@ -141,7 +143,7 @@ export function wallet(send, fail, input, secret) {
     }
     const now=Date.now();
     const day=new Date(now+28800000).toISOString().slice(0,10);
-    const result=await send(["EVAL",walletScript,String(keys.length),...keys,op,device,day,String(Math.floor(now/1000)),job,kind,String(units)]);
+    const result=await send(["EVAL",walletScript,String(keys.length),...keys,op,device,day,String(Math.floor(now/1000)),job,kind,String(units),attempt]);
     if(["license","frozen","voucher","daily","balance","busy","seats"].includes(result)) fail(result);
     if(result==="ok" && !["activate","balance","redeem"].includes(op))return {};
     if(typeof result!=="string"||!result.startsWith("{"))fail("redis_response");

@@ -100,8 +100,12 @@ test("REST ledger never receives source text and rejects unexpected replies",asy
     });
     const resp=await handler(new Request("https://localhost",{method:"POST",headers,body:JSON.stringify({...auth,...text})}));
     assert.equal(resp.status,503);
-    assert.equal(bodies.length,1);
-    assert.ok(!bodies[0].includes(text.q));
+    const commands=bodies.map(body=>JSON.parse(body));
+    assert.deepEqual(commands.map(cmd=>cmd[4]),["start","refund"]);
+    assert.ok(commands[0].at(-1));
+    assert.equal(commands[0].at(-1),commands[1].at(-1));
+    assert.equal(commands[0][8],commands[1][8]);
+    assert.ok(bodies.every(body=>!body.includes(text.q)));
   }
 });
 test("global pause applies to the new endpoints",async()=>{

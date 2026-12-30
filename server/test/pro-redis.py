@@ -31,6 +31,9 @@ assert call("release")=="ok"
 assert call("check")=="license"
 assert json.loads(call("activate","c",day="tomorrow"))["text"]==199000
 assert json.loads(call("balance","b",day="tomorrow"))["textToday"]==0
+assert call("start","b","midnight",5,day="tomorrow")=="ok"
+assert call("finish","b","midnight",day="d")=="ok"
+assert json.loads(call("balance","b",day="tomorrow"))["textToday"]==5
 for i in range(35):
     assert call("start","b","test",1)=="ok"
     assert call("finish","b","test")=="ok"
@@ -46,6 +49,7 @@ assert call("start","b","done",3,"doc")=="ok"
 assert call("finish","b","done")=="ok"
 assert call("start","b","done",3,"doc")=="busy"
 admin=(Path(__file__).resolve().parents[1]/"scripts/pro-admin.mjs").read_text(encoding="utf8").split("const script=`",1)[1].split("`;",1)[0]
+assert db.eval(admin,1,"account","refund","next","9001")=="still active"
 assert db.eval(admin,1,"account","settle","next","9001")=="still active"
 assert json.loads(db.eval(admin,1,"account","settle","next","18000"))["doc"]==49995
 assert db.eval(admin,1,"account","refund","next","18001")=="unknown or settled job"

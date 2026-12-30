@@ -9,7 +9,9 @@
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+#[cfg(test)]
+use std::sync::mpsc::channel;
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -42,7 +44,7 @@ const CHAIN_SETTLE_MS: u64 = 250;
 /// How long "pick the program under the cursor" waits for a click.
 const PICK_TIMEOUT_MS: u64 = 30_000;
 
-static EVENT_TX: OnceLock<Sender<HookEvent>> = OnceLock::new();
+static EVENT_TX: OnceLock<SyncSender<HookEvent>> = OnceLock::new();
 /// When the pick mode was armed, in milliseconds since the app started.
 static PICK_DEADLINE: AtomicU64 = AtomicU64::new(0);
 static STARTED: OnceLock<Instant> = OnceLock::new();
@@ -141,6 +143,17 @@ fn send(event: HookEvent) {
     }
 }
 
+// A blocked window hit test must not replay old gestures or join a press
+// and release across an overflow or hook reinstall.
+fn accept_click(expected: &mut Option<u64>, seq: u64, age: Duration) -> bool {
+    let stale = age > Duration::from_secs(1);
+    if stale || *expected != Some(seq) {
+        TRACKER.with(|t| *t.borrow_mut() = Tracker::default());
+    }
+    *expected = (!stale).then_some(seq.wrapping_add(1));
+    !stale
+}
+
 /// Decides what one left button event means and forwards the outcome.
 ///
 /// Called on the click dispatcher. The click chain is tracked in
@@ -209,7 +222,7 @@ fn handle_click(click: Click) {
 ///
 /// Returns immediately; hook failures are recorded in `AppState::hook_error`.
 pub fn install(app: AppHandle, state: Arc<AppState>) {
-    let (tx, rx) = channel::<HookEvent>();
+    let (tx, rx) = sync_channel::<HookEvent>(64);
     if EVENT_TX.set(tx).is_err() {
         return;
     }
@@ -220,9 +233,13 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
 
     // Window hit tests can block on another application. Keep all of them
     // outside the Windows callback and preserve the order of presses/releases.
-    let (click_tx, click_rx) = channel::<Click>();
+    let (click_tx, click_rx) = sync_channel::<(u64, Instant, Click)>(32);
     std::thread::spawn(move || {
-        for click in click_rx {
+        let mut expected = None;
+        for (seq, at, click) in click_rx {
+            if !accept_click(&mut expected, seq, at.elapsed()) {
+                continue;
+            }
             if let Err(payload) = std::panic::catch_unwind(|| handle_click(click)) {
                 crate::log::note!(
                     "glossy: click dispatch failed: {}",
@@ -268,9 +285,11 @@ pub fn install(app: AppHandle, state: Arc<AppState>) {
         };
 
         let sender = click_tx.clone();
+        let mut seq = 0u64;
         let outcome = platform::input_hook::run(
             move |click| {
-                let _ = sender.send(click);
+                let _ = sender.try_send((seq, Instant::now(), click));
+                seq = seq.wrapping_add(1);
             },
             on_reload,
             on_fire,
@@ -776,7 +795,7 @@ mod tests {
     /// and the second click of a double click.
     #[test]
     fn the_hook_reports_a_click_a_drag_and_a_double_click() {
-        let (tx, rx) = channel::<HookEvent>();
+        let (tx, rx) = sync_channel::<HookEvent>(64);
         let _ = EVENT_TX.set(tx);
 
         let click = |pressed: bool, x: i32, y: i32| {
@@ -819,6 +838,36 @@ mod tests {
             next(),
             HookEvent::ButtonUp {
                 trigger: Trigger::DoubleClick,
+                ..
+            }
+        ));
+
+        // An overflow lost a mouse event. A later release cannot complete
+        // the old drag, even when it is itself fresh.
+        let mut expected = None;
+        assert!(accept_click(&mut expected, 0, Duration::ZERO));
+        click(true, 50, 50);
+        assert!(matches!(next(), HookEvent::ButtonDown { .. }));
+        assert!(accept_click(&mut expected, 2, Duration::ZERO));
+        click(false, 150, 50);
+        assert!(rx.try_recv().is_err());
+
+        assert!(accept_click(&mut expected, 3, Duration::ZERO));
+        click(true, 60, 50);
+        next();
+        assert!(!accept_click(&mut expected, 4, Duration::from_secs(2)));
+        assert!(accept_click(&mut expected, 5, Duration::ZERO));
+        click(true, 60, 50);
+        next();
+        click(false, 60, 50);
+        assert!(rx.try_recv().is_err());
+        click(true, 200, 50);
+        next();
+        click(false, 250, 50);
+        assert!(matches!(
+            next(),
+            HookEvent::ButtonUp {
+                trigger: Trigger::Drag,
                 ..
             }
         ));

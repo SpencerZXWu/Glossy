@@ -976,7 +976,10 @@
     if (message.startsWith("The offline translation pack is not downloaded")) return Glossy.i18n.t("render.offlineMissing");
     if (message.startsWith("The offline pack translates")) return Glossy.i18n.t("render.offlineLanguages");
     if (message.includes("in Translation settings")) return Glossy.i18n.t("render.apiCheck");
-    if (message.includes("unexpected EOF during handshake")) {
+    if (/timed out|timeout|超时/i.test(message)) return Glossy.i18n.t("render.timeout");
+    if (/HTTP 429|rate limit/i.test(message)) return Glossy.i18n.t("render.limit");
+    if (/^The API returned HTTP (401|403)/i.test(message)) return Glossy.i18n.t("render.auth");
+    if (/unexpected EOF during handshake|connection reset by peer|os error 1005[34]/i.test(message)) {
       return Glossy.i18n.t("render.connectionInterrupted");
     }
     if (/longer than the cloud translator|selection is too long/i.test(message)) return Glossy.i18n.t("render.tooLong");

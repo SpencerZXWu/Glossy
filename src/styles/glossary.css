@@ -250,3 +250,8 @@ button.glossary-primary:hover:not(:disabled) { background:var(--accent); filter:
 
 .document-history-action { color:var(--accent); white-space:nowrap; }
 #creditRows .document-history-action { margin-inline-start:var(--g-space-4); padding:4px 9px; font-size:12px; }
+#creditPanel .credit-warning { color: var(--accent); font-weight: 600; }
+.credit-help summary { cursor: pointer; color: var(--accent); }
+.credit-help p { margin: var(--g-space-4) 0 0; color: var(--fg-soft); line-height: 1.6; }
+.credit-filter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--g-space-4); }
+.credit-filter select { min-width: 145px; width: auto; }

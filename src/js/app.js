@@ -2336,6 +2336,34 @@
     redrawing(() => drawSettings(next));
   }
 
+  const voiceFields = [["en","En"],["zh","Zh"]];
+  let voices = [];
+  function drawVoices(next) {
+    for (const [lang,suffix] of voiceFields) {
+      const select = $("voice"+suffix);
+      const value = next["voice"+suffix] || "";
+      const names = voices.filter(([tag])=>tag===lang).map(([,name])=>name);
+      const options = [new Option(Glossy.i18n.t("voice.auto"),""),
+        ...names.map(name=>new Option(name,name))];
+      if (value && !names.includes(value)) options.push(new Option(value+" · "+Glossy.i18n.t("voice.missing"),value));
+      select.replaceChildren(...options);
+      select.value=value;
+    }
+  }
+  for (const [language,suffix] of voiceFields) {
+    $("listen"+suffix).onclick=async()=>{
+      const name=$("voice"+suffix).value;
+      if(!voices.some(([tag])=>tag===language)) showToast(Glossy.i18n.t("voice.fallback"));
+      try { await Glossy.invoke("preview_voice",{language,name,rate:Number(els.speechRate.value)}); }
+      catch { showToast(Glossy.i18n.t("render.speakFailed")); }
+    };
+  }
+  Glossy.invoke("speech_voices").then(rows=>{
+    if(!Array.isArray(rows)) return;
+    voices=rows;
+    if(settings) drawVoices({voiceEn:$("voiceEn").value,voiceZh:$("voiceZh").value});
+  }).catch(()=>{});
+
   function drawSettings(next) {
     settings = next;
     drawDocAction();
@@ -2400,6 +2428,7 @@
     els.compactPopup.checked = !!next.compactPopup;
     motion.apply(next.disabledMotion);
     for (const box of effects) box.checked = !next.disabledMotion?.includes(box.dataset.motion);
+    drawVoices(next);
     els.speechRate.value = String(pick(SPEECH_RATES, next.speechRate, 0));
     els.fallbackEnabled.checked = next.fallbackEnabled !== false;
     fallbackOrder = normalizeFallbackOrder(next.fallbackOrder);
@@ -2469,6 +2498,7 @@
       sentencePairs: els.sentencePairs.checked,
       compactPopup: els.compactPopup.checked,
       disabledMotion: disabledMotion(),
+      voiceEn: $("voiceEn").value, voiceZh: $("voiceZh").value,
       speechRate: numberOr(els.speechRate.value, 0),
       fallbackEnabled: els.fallbackEnabled.checked,
       fallbackOrder: fallbackOrder.slice(),
@@ -3057,7 +3087,7 @@
     els.wordSentence,
     els.sentencePairs,
     els.compactPopup,
-    els.speechRate,
+    els.speechRate, $("voiceEn"), $("voiceZh"),
     els.fallbackEnabled,
     els.historyLimit,
     els.checkUpdates,
@@ -3873,7 +3903,7 @@
       // Without storage the pages still switch, the window just does not recall.
     }
     Glossy.elementArt.showPage(wanted);
-    watchSubtitle(wanted === "subtitle");
+    watchSubtitle(!document.hidden && wanted === "subtitle");
     if (wanted === "resources") {
       refreshOcrEngine();
       refreshOfflinePack();
@@ -3961,7 +3991,18 @@
     setupDocumentPage();
     await refreshStatus();
     Glossy.listen("glossy://status", refreshStatus);
-    setInterval(refreshStatus, 4000);
+    let statusTimer;
+    function syncPolling() {
+      clearInterval(statusTimer);
+      watchSubtitle(!document.hidden && !$("page-subtitle").hidden);
+      if (document.hidden) return;
+      statusTimer = setInterval(refreshStatus, 4000);
+    }
+    document.addEventListener("visibilitychange", () => {
+      syncPolling();
+      if (!document.hidden) refreshStatus();
+    });
+    syncPolling();
     loadRunningApps();
     await loadHistory();
     await loadVocabulary();

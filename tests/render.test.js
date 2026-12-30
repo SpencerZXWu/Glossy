@@ -1746,3 +1746,19 @@ test("the languages Baidu leaves out are the eight the standard plan refuses", (
   assert.deepEqual(left, ["uk", "tr", "hi", "id", "ms", "he", "no", "sk"]);
 });
 
+test("translation failures give actionable advice without leaking the URL", () => {
+  const { Glossy } = newEnv();
+  for (const [cause, en, zh] of [
+    ["request timed out", /timed out/, /超时/],
+    ["HTTP 429", /usage limit/, /频繁/],
+    ["The API returned HTTP 403", /API key/, /密钥/],
+    ["os error 10054", /secure connection/, /稍后重试/],
+  ]) {
+    for (const [lang, pattern] of [["en", en], ["zh", zh]]) {
+      Glossy.i18n.set(lang);
+      const message = Glossy.errorMessage(cause + " https://example.com");
+      assert.match(message, pattern);
+      assert.doesNotMatch(message, /example.com/);
+    }
+  }
+});

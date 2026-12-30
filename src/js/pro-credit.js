@@ -6,20 +6,26 @@
     const errors = {
       license: t("请在 Glossy Pro 页激活云端额度。已激活过的用户请核对原激活码。","Activate cloud credits in Glossy Pro using your original code."),
       frozen: t("云端服务已暂停，请联系作者。本地功能仍可使用。","Cloud access suspended. Contact support. Local tools still work."),
-      seats: t("已绑定两台设备，请先在旧设备解绑。","Two devices linked. Unlink an old device first."),
+      seats: t("已绑定两台设备，请先在旧设备解绑。无法访问旧设备时，请通过爱发电联系作者。","Two devices linked. Unlink an old device first."),
       balance: t("个人余额不足，请在 Glossy Pro 页兑换充值码。","Not enough credits. Redeem a top-up in Glossy Pro."),
       voucher: t("充值码无效或已经使用。","Invalid or already redeemed top-up."),
       daily: t("已超出今日剩余额度。请缩短内容，或在北京时间零点后再试。","Exceeds today's allowance. Shorten the input or retry after midnight in China."),
       busy: t("已有任务在进行，请稍后重试。","Tasks in progress. Try again shortly."),
       storage: t("无法读取或保存本机授权，请检查 Windows 账户和数据目录权限。","Check your Windows account and local data folder permissions."),
       pack: t("请先安装支持大模型翻译的 Pro 扩展。","Install a Pro pack with LLM support first."),
-      offline: t("离线模式下暂停云端操作。","Cloud actions are unavailable in offline mode."),
+      offline: t("请关闭全局离线模式后重试，离线时仍可使用本地功能。","Cloud actions are unavailable in offline mode."),
     };
     return errors[String(code).replace(/^credit\./,"")];
   }
   let expanded=false;
   function renderHistory() {
-    const events=Array.isArray(balance.history)?balance.history:[];
+    if (!balance) return;
+    const filter=$("creditKind");
+    $("creditKindLabel").textContent=t("明细类型","Activity type");
+    const kinds=[t("全部","All"),t("大模型文本","LLM text"),t("文档翻译","Documents")];
+    Array.from(filter.options || []).forEach((option,i)=>option.textContent=kinds[i]);
+    const recent=Array.isArray(balance.history)?balance.history.slice(0,30):[];
+    const events=recent.filter(item=>!filter.value || filter.value==="all" || filter.value===item.kind);
     $("creditHistoryTitle").textContent=t("额度明细","Credit activity");
     $("creditHistoryCount").textContent=t("最近 30 笔 · 北京时间","Last 30 entries · Beijing time");
     $("creditEmpty").hidden=events.length>0;
@@ -46,24 +52,36 @@
       row.append(title,date,amount);
       list.append(row);
     }
+    if(recent.length && !events.length) $("creditEmpty").textContent=t("最近 30 笔中没有此类记录。","No matching entries in the last 30.");
     $("creditMore").hidden=events.length<=4;
     $("creditMore").textContent=expanded?t("收起","Show less"):t("查看全部","Show all");
     $("creditMore").setAttribute("aria-expanded",String(expanded));
   }
+  $("creditKind").onchange=()=>{expanded=false;renderHistory();};
   $("creditMore").onclick=()=>{expanded=!expanded;renderHistory();};
   function render(available = enabled) {
     enabled = available;
     $("creditPanel").hidden = !enabled;
     if (!enabled) { confirming=false; message=""; balance=null; $("creditCode").value=""; return; }
+    $("creditHelpTitle").textContent=t("激活、换机与充值帮助","Activation, device transfer and top-ups");
+    $("creditHelpInstall").textContent=t("安装扩展后，关闭全局离线模式，输入订单中的 PRO- 激活码。激活后此处改为兑换充值码。","Install the pack, go online and enter the PRO- code from your order. The same field then accepts top-ups.");
+    $("creditHelpMove").textContent=t("换机前保存激活码，在旧设备点「解绑本机」并确认。新设备安装扩展后用原码激活。旧设备丢失时请通过爱发电提供订单号，勿公开激活码。","Keep your code and confirm Unlink device on the old PC. Install the pack and reuse the original code on the new PC. Lost access? Contact the seller on Afdian with the order ID. Keep codes private.");
+    $("creditHelpTrouble").textContent=t("兑换或翻译后余额未变化？先刷新余额，核对额度明细。提交状态不明时，请勿重复提交。","If the balance looks outdated, refresh and check activity before retrying a translation or redemption.");
     $("creditTitle").textContent = t("个人云端额度","Cloud credits");
     $("creditHint").textContent = t("本地功能永久使用。激活后一次赠送文本 10 万字、文档 5 万字，两台设备共享。余额用完可充值，不自动续费。",
       "Local tools are permanent. Activation adds 100,000 text and 50,000 document characters once, shared by two devices. No automatic renewal.");
     $("creditTotals").hidden = $("creditHistory").hidden = $("creditDevices").hidden = !balance;
     $("creditHint").hidden=!!balance;
-    if(!balance) {expanded=false; $("creditRows").replaceChildren();}
+    if(!balance) {$("creditKind").value="all";expanded=false; $("creditRows").replaceChildren();}
     if (balance) {
       const fmt = n => n.toLocaleString("en-US");
       for (const [kind,label,max] of [["text",t("大模型文本","LLM text"),10000],["doc",t("文档翻译","Documents"),20000]]) {
+        const warning=$(kind+"CreditWarning");
+        const left=balance[kind];
+        warning.textContent=left===0 ? t("余额已用完，可兑换对应充值码。","No credits left. Redeem a matching top-up.")
+          : balance[kind+"Today"]>=max ? t("今日已达上限，北京时间零点恢复。","Daily limit reached. Resets at midnight in China.")
+          : left<= (kind==="text"?10000:5000) ? t("余额较低，请留意剩余字数。","Credits running low.") : "";
+        warning.hidden=!warning.textContent;
         $(kind+"CreditName").textContent=label;
         $(kind+"CreditLeft").textContent=fmt(balance[kind])+t(" 字"," chars");
         $(kind+"CreditDaily").textContent=t("今日可用 ","Available today ")+fmt(Math.min(balance[kind], Math.max(0,max-balance[kind+"Today"])))+t(" 字"," chars");
@@ -98,7 +116,7 @@
       if(action!=="balance") message=action==="release"?t("本机已解绑。","Device unlinked."):t("额度已更新。","Credits updated.");
     } catch(error) {
       if (String(error)==="credit.license") { balance=null; field.value=""; }
-      message=explanation(error)||t("暂时无法查询，请检查网络或稍后刷新。","Unable to check credits. Refresh later.");
+      message=explanation(error)||(balance && action==="balance" ? t("刷新失败，当前显示上次查询结果。","Refresh failed. Showing the last known balance.") : "")||t("暂时无法查询，请检查网络或稍后刷新。","Unable to check credits. Refresh later.");
     } finally { busy=false; render(); }
   }
   $("creditSubmit").onclick=()=>run(balance?"redeem":"activate");

@@ -67,3 +67,34 @@ function historyTest(){
   return refresh().then(()=>assert.deepEqual(get("creditRows").children.map(row=>row.children[0].children.length),[1,0,0]));
 }
 test("Only locally matched document debits have a download action",historyTest);
+
+test("credit warnings distinguish total, daily and low balances", async()=>{
+  const {get,data,refresh,Glossy}=panel();
+  Object.assign(data,{text:0,textToday:10000,doc:4800,docToday:20000});
+  await refresh();
+  assert.match(get("textCreditWarning").textContent,/余额已用完/);
+  assert.match(get("docCreditWarning").textContent,/今日已达/);
+  data.docToday=0;
+  data.text=100000;
+  data.textToday=0;
+  await refresh();
+  assert.match(get("docCreditWarning").textContent,/余额较低/);
+  assert.equal(get("textCreditWarning").hidden,true);
+  Glossy.invoke=async()=>{throw Error("timeout");};
+  await refresh();
+  assert.match(get("creditNote").textContent,/上次查询/);
+});
+
+test("filter the latest 30 credit entries before expanding", async()=>{
+  const {get,data,refresh}=panel();
+  data.history=Array.from({length:31},(_,i)=>({event:"debit",kind:i<29?"text":"doc",delta:-1,time:1}));
+  await refresh();
+  get("creditKind").value="doc";
+  get("creditKind").onchange();
+  assert.equal(get("creditRows").children.length,1);
+  assert.equal(get("creditMore").hidden,true);
+  data.history.pop();
+  data.history.pop();
+  await refresh();
+  assert.match(get("creditEmpty").textContent,/没有此类/);
+});

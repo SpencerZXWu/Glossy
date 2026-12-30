@@ -692,6 +692,19 @@
               <label class="check"><input type="checkbox" id="wordSentence" /><span data-i18n="option.wordSentence">Show the sentence a word was selected from</span></label>
               <label class="check"><input type="checkbox" id="sentencePairs" /><span data-i18n="option.sentencePairs">Pair the original and the translation sentence by sentence</span></label>
             </div>
+          </section>
+          <section class="panel voice-panel">
+            <h2 data-i18n="voice.title">Windows voices</h2>
+            <div class="grid voice-grid">
+              <div class="field">
+                <label for="voiceEn" data-i18n="voice.en">English voice</label>
+                <div class="voice-row"><select id="voiceEn"></select><button type="button" class="ghost-button" id="listenEn" data-i18n="voice.listen">Preview</button></div>
+              </div>
+              <div class="field">
+                <label for="voiceZh" data-i18n="voice.zh">Chinese voice</label>
+                <div class="voice-row"><select id="voiceZh"></select><button type="button" class="ghost-button" id="listenZh" data-i18n="voice.listen">Preview</button></div>
+              </div>
+            </div>
             <div class="field">
               <label for="speechRate" data-i18n="field.speechRate">Speaking rate</label>
               <select id="speechRate">
@@ -735,8 +748,8 @@
             <p class="hint" id="creditHint"></p>
             <div id="creditTotals" hidden>
               <div class="credit-grid">
-                <div><span id="textCreditName"></span><strong id="textCreditLeft"></strong><small id="textCreditDaily"></small></div>
-                <div><span id="docCreditName"></span><strong id="docCreditLeft"></strong><small id="docCreditDaily"></small></div>
+                <div><span id="textCreditName"></span><strong id="textCreditLeft"></strong><small id="textCreditDaily"></small><small class="credit-warning" id="textCreditWarning" hidden></small></div>
+                <div><span id="docCreditName"></span><strong id="docCreditLeft"></strong><small id="docCreditDaily"></small><small class="credit-warning" id="docCreditWarning" hidden></small></div>
               </div>
               <p class="hint" id="creditReset"></p>
             </div>
@@ -745,6 +758,12 @@
               <button type="button" class="ghost glossary-primary" id="creditSubmit"></button>
             </div>
             <p class="hint" id="creditNote" role="status"></p>
+            <details class="credit-help">
+              <summary id="creditHelpTitle"></summary>
+              <p id="creditHelpInstall"></p>
+              <p id="creditHelpMove"></p>
+              <p id="creditHelpTrouble"></p>
+            </details>
             <section id="creditDevices" hidden>
               <div><h3 id="creditDeviceTitle"></h3><p class="hint" id="creditSeats"></p></div>
               <button type="button" class="ghost" id="creditRelease"></button>
@@ -752,6 +771,9 @@
             <section id="creditHistory" hidden>
               <div class="credit-heading"><h3 id="creditHistoryTitle"></h3><span class="hint" id="creditHistoryCount"></span></div>
               <p class="hint" id="creditEmpty"></p>
+              <div class="credit-filter"><label for="creditKind" id="creditKindLabel"></label>
+                <select id="creditKind"><option value="all"></option><option value="text"></option><option value="doc"></option></select>
+              </div>
               <ol id="creditRows"></ol>
               <button type="button" class="ghost" id="creditMore"></button>
             </section>

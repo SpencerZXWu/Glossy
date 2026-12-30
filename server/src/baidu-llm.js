@@ -45,6 +45,14 @@ export function createBaiduLLM(env, link, request=fetch) {
     }
     return result;
   }
+  // Only settlement is idempotent. Never retry a provider submission.
+  async function settle(account,op,job,attempt="") {
+    try { await account.run(op,job,"",0,attempt); }
+    catch (error) {
+      if (!["redis_network","redis_timeout"].includes(error.message)) throw error;
+      await account.run(op,job,"",0,attempt);
+    }
+  }
   async function reserve(kind,units){
     const result=await send(["EVAL",debit,"1","glossy:llm:lifetime:"+kind,String(units),kind==="text"?"900000":"450000"]);
     if(result!==1) fail("quota");
@@ -133,11 +141,11 @@ export function createBaiduLLM(env, link, request=fetch) {
       const data=await doc("query/trans",{requestId:Number(raw)});
       if(data.status===0)return {pending:true};
       if(data.status===2){
-        await account.run("refund",job);
+        await settle(account,"refund",job);
         fail("document_failed");
       }
       if(data.status!==1||!/^https:\/\//.test(data.fileSrcUrl))fail("provider");
-      await account.run("finish",job);
+      await settle(account,"finish",job);
       return {url:data.fileSrcUrl};
     }
     if(action!=="quote"&&action!=="translate")fail("invalid");
@@ -167,9 +175,16 @@ export function createBaiduLLM(env, link, request=fetch) {
         return reply({data:await account.run(input.action)});
       }
       let active,success=false;
+      const attempt=randomUUID();
       const lease={
         async start(kind,units,job=randomUUID()){
-          await account.run("start",job,kind,units);
+          // A lost Redis response can hide a committed debit. Only compensate
+          // this attempt, never another request using the same document ticket.
+          try { await account.run("start",job,kind,units,attempt); }
+          catch(error){
+            if(["redis_network","redis_timeout","redis_response"].includes(error.message) || /^redis_http_5/.test(error.message)) active=job;
+            throw error;
+          }
           active=job;
           await reserve(kind,units);
         }
@@ -180,7 +195,7 @@ export function createBaiduLLM(env, link, request=fetch) {
         return reply({data});
       } finally {
         // Never resubmit upstream work when Redis is temporarily unavailable.
-        if(active&&!lease.hold) await account.run(success?"finish":"refund",active)
+        if(active&&!lease.hold) await settle(account,success?"finish":"refund",active,attempt)
           .catch(()=>console.warn("Glossy: settlement pending",account.id,active,success));
       }
     }

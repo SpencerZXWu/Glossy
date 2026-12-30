@@ -78,6 +78,8 @@
     compactPopup: false,
     disabledMotion: [],
     speechRate: 0,
+    voiceEn: "",
+    voiceZh: "",
     fallbackEnabled: true,
     fallbackOrder: ["google", "cloud-youdao"],
     hotkey: "Ctrl+Alt+C",
@@ -437,7 +439,7 @@
         return false;
       case "app_version":
         // Preview the same element artwork as the desktop build.
-        return "5.5.0";
+        return "5.5.1";
       case "check_for_update":
         // The browser preview has no release feed to ask.
         return null;
@@ -486,6 +488,8 @@
                 translation: "它整夜吵得整条街都睡不着。",
               },
         };
+      case "speech_voices": return [];
+      case "preview_voice":
       case "say":
         // The browser preview has no voice; the button is kept lit long enough
         // to be looked at, then the reading ends by itself.

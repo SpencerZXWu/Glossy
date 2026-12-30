@@ -845,6 +845,10 @@ pub struct Settings {
     pub disabled_motion: Vec<String>,
     /// Speaking rate of the pronunciation buttons, -10 (slowest) to 10.
     pub speech_rate: i32,
+    #[serde(default)]
+    pub voice_en: String,
+    #[serde(default)]
+    pub voice_zh: String,
 }
 
 impl Default for Settings {
@@ -903,6 +907,8 @@ impl Default for Settings {
             compact_popup: false,
             disabled_motion: Vec::new(),
             speech_rate: 0,
+            voice_en: String::new(),
+            voice_zh: String::new(),
         }
     }
 }
@@ -1514,6 +1520,11 @@ impl Settings {
             }
         });
         self.speech_rate = self.speech_rate.clamp(-10, 10);
+        for name in [&mut self.voice_en, &mut self.voice_zh] {
+            if name.len() > 256 || name.chars().any(char::is_control) {
+                name.clear();
+            }
+        }
         self
     }
 }

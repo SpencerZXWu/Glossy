@@ -7,8 +7,16 @@ const port=Number(process.env.GLOSSY_TEST_REDIS_PORT);
 if(!port)throw Error("Run with pro-redis.py");
 const link=createRedisLink({host:"127.0.0.1",port});
 const env={BAIDU_APP_ID:"test",BAIDU_KEY:"dummy",BAIDU_LLM_FREE_ONLY:"1"};
-let requests=0;
-const handler=createBaiduLLM({...env,BAIDU_LLM_API_KEY:"test-token"},link,async(url,options)=>{
+let requests=0, lost="", failText=false;
+const unreliable={async send(...args){
+  const value=await link.send(...args);
+  if(lost && args[3].startsWith(prefix) && args[3+Number(args[2])]===lost){
+    lost="";
+    throw Error("response lost after commit");
+  }
+  return value;
+}};
+const handler=createBaiduLLM({...env,BAIDU_LLM_API_KEY:"test-token"},unreliable,async(url,options)=>{
   if(url.includes("/doctrans/")){
     assert.equal(options.headers.Authorization,"Bearer test-token");
     const fileId="1".repeat(32);
@@ -18,6 +26,7 @@ const handler=createBaiduLLM({...env,BAIDU_LLM_API_KEY:"test-token"},link,async(
     return Response.json({code:0,data});
   }
   requests++;
+  if(failText) throw Error("provider offline");
   return Response.json({trans_result:[{dst:"你好"}]});
 });
 const pro=issue("PRO"),voucher=issue("T10");
@@ -59,6 +68,9 @@ try {
   assert.equal((await call("quote",quote,"c")).data.chars,12);
   const job=await call("translate",quote,"c");
   assert.equal((await call("translate",quote,"c")).code,"busy");
+  // An ambiguous duplicate must never roll back another device's live job.
+  lost="start";
+  assert.equal((await call("translate",quote,"b")).code,"redis_network");
   assert.equal((await call("balance",{},"c")).data.doc,49988);
   for(let i=0;i<2;i++)assert.equal((await call("result",{...doc,id:job.data.id},"c")).code,"document_failed");
   assert.equal((await call("balance",{},"c")).data.doc,50000);
@@ -72,6 +84,21 @@ try {
   assert.equal(history[0].job,history[1].job);
   assert.ok(!JSON.stringify(history).includes("a.txt"));
   assert.ok(history.every(x=>Number.isSafeInteger(x.time)));
+  lost="start";
+  assert.equal((await call("text",text,"c")).code,"redis_network");
+  assert.equal(requests,1);
+  assert.equal((await call("balance",{},"b")).data.text,199998);
+  failText=true;
+  lost="refund";
+  assert.equal((await call("text",text,"c")).code,"baidu_network");
+  assert.equal((await call("balance",{},"b")).data.text,199998);
+  assert.equal(requests,2);
+  failText=false;
+  lost="finish";
+  assert.ok((await call("text",text,"b")).data);
+  assert.equal(requests,3);
+  assert.equal((await call("balance",{},"c")).data.text,199996);
+  assert.equal((await call("activate",{code:pro.code},"c")).data.text,199996);
   const raw=await link.send("GET",prefix+"account:"+pro.id);
   assert.ok(!raw.includes(pro.code)&&!raw.includes("c".repeat(43)));
   console.log("PASS: operator stock, issuance, activation, auth, budget, top-up, device transfer");

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 See [ROADMAP.md](./ROADMAP.md) for what is planned next.
 
+## [5.5.1] 铌 Niobium - 2026-12-30
+
+- Choose and preview English and Chinese Windows voices. Improved number pronunciation, stale gesture handling and transient connection recovery.
+- Pause hidden settings polling and release the idle animation canvas.
+- Added credit activity filters, low balance reminders and a Pro setup and transfer guide.
+
 ## [5.5.0] 铌 Niobium - 2026-12-29
 
 - 改善浅色文字、深色面板上的本地 OCR 识别。截图后默认可校对、复制或按 Enter 翻译，也可在设置中开启自动翻译。

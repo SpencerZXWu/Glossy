@@ -776,8 +776,31 @@ fn say(
     text: String,
     language: Option<String>,
 ) -> Result<(), String> {
-    let rate = state.settings().speech_rate;
-    platform::speech::speak(&text, rate, language.as_deref())
+    let settings = state.settings();
+    platform::speech::speak(
+        &text,
+        settings.speech_rate,
+        language.as_deref(),
+        &settings.voice_en,
+        &settings.voice_zh,
+    )
+}
+
+#[tauri::command]
+async fn speech_voices() -> Result<Vec<(String, String)>, String> {
+    tauri::async_runtime::spawn_blocking(platform::speech::list_voices)
+        .await
+        .map_err(|_| "voice".to_string())?
+}
+
+#[tauri::command]
+fn preview_voice(language: String, name: String, rate: i32) -> Result<(), String> {
+    let text = match language.as_str() {
+        "en" => "There are 5 apples. The price is $3.50.",
+        "zh" => "你好，欢迎使用朗读功能。这里有五个苹果。",
+        _ => return Err("language".into()),
+    };
+    platform::speech::speak(text, rate, Some(&language), &name, &name)
 }
 
 /// Stops the reading that is in progress, if any.
@@ -1207,6 +1230,8 @@ pub fn run() {
             copy_text,
             replace_selection,
             say,
+            speech_voices,
+            preview_voice,
             stop_speaking,
             speaking,
             current_service,

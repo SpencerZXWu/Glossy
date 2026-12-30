@@ -12,7 +12,7 @@ const file = new URL("../site/index.html", import.meta.url);
 const version = tag.slice(1);
 const title = versionTitle(version);
 const pages = new Map();
-for (const name of ["index.html","guide.html","support.html","features.html","changelog.html","about.html","download.html","faq.html"]) {
+for (const name of ["index.html","pro.html","guide.html","support.html","features.html","changelog.html","about.html","download.html","faq.html"]) {
   const html = readFileSync(new URL(name, file), "utf8")
     .replace(/releases\/download\/v\d+\.\d+\.\d+/g, "releases/download/" + tag)
     .replace(/Glossy_\d+\.\d+\.\d+_/g, "Glossy_" + version + "_")

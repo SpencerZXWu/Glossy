@@ -65,6 +65,7 @@ if(op==="status"){
   if action=='refund' then
     local job=a.jobs and a.jobs[ARGV[2]]
     if not job then return 'unknown or settled job' end
+    if job.expires>tonumber(ARGV[3]) then return 'still active' end
     a[job.kind]=a[job.kind]+job.units
     if job.units>0 then
       a.history=a.history or {}

@@ -176,7 +176,24 @@
     hovering = event.pointerType !== "touch" && Boolean(event.target.closest(controls));
   });
   document.documentElement.addEventListener("pointerleave", () => { hovering = false; });
-  document.addEventListener("visibilitychange", schedule);
+  // Free the HiDPI backing store while in the tray, without resetting the
+  // orbit or pointer. A short delay avoids reallocating on quick switches.
+  let releaseCanvas;
+  function syncVisibility() {
+    clearTimeout(releaseCanvas);
+    if (!document.hidden) {
+      last = 0;
+      schedule();
+      return;
+    }
+    releaseCanvas = setTimeout(() => {
+      if (!document.hidden) return;
+      atom.width = atom.height = 1;
+      sprites = accent = null;
+    }, 15000);
+  }
+  document.addEventListener("visibilitychange", syncVisibility);
+  syncVisibility();
   document.querySelector("main").addEventListener("scroll", schedule, { passive: true });
   reduced.addEventListener("change", reset);
   new ResizeObserver(schedule).observe(atom);

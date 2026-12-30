@@ -154,6 +154,11 @@ fn say(seen_before: bool, reported: &AtomicBool) -> bool {
     seen_before && !reported.swap(true, Ordering::Relaxed)
 }
 
+// Both the real clipboard test and the synthetic counter test assert a
+// process-wide balance. Never sample halfway through the other test.
+#[cfg(test)]
+pub(crate) static CLIPBOARD_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +219,7 @@ mod tests {
 
     #[test]
     fn the_counters_only_ever_grow() {
+        let _guard = CLIPBOARD_TEST.lock().unwrap();
         let before = snapshot();
         hook_installed();
         hook_uninstalled();

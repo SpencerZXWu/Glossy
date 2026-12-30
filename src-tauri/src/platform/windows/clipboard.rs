@@ -522,6 +522,7 @@ mod tests {
 
     #[test]
     fn reading_the_clipboard_gives_it_back() {
+        let _guard = vitals::CLIPBOARD_TEST.lock().unwrap();
         // Whatever is on the clipboard, the open this takes has to be closed
         // again: the counter is what says so, and a run that leaks locks the
         // clipboard for every other application.
