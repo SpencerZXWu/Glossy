@@ -15,6 +15,10 @@
 
 Glossy 是一款免费开源的 Windows 翻译工具。选中文字，点击选区下方的图标，即可在原文旁查看翻译结果。选不中的文字可以先用本地 OCR 提取。
 
+[![观看 Glossy 使用演示](assets/glossy-demo.png)](https://spencerzxwu.github.io/Glossy/glossy-demo.mp4)
+
+[▶ 观看 30 秒使用演示](https://spencerzxwu.github.io/Glossy/glossy-demo.mp4)
+
 > **使用离线翻译的用户请升级到 3.1.1 或更高版本。** 旧版可能在本地翻译后联网查词，或在本地模型失败时回退到在线翻译。
 
 ## 免费核心功能
@@ -69,6 +73,8 @@ Pro 提供专业术语库、应用专属配置、多服务对比、大模型翻�
 [Glossy Pro](https://afdian.com/item/c739b0a8035411f288c152540083324c) is an optional extension for Glossy 5.5.0 or later. Local features are permanent. The included cloud allowances are granted once and shared across two devices. [Installation guide (Chinese)](./docs/PRO.md)
 
 Glossy is a free, open-source translation tool for Windows 11 x64. Select text and click the Glossy icon to see the translation next to the original.
+
+[▶ Watch the 30-second demo](https://spencerzxwu.github.io/Glossy/glossy-demo.mp4)
 
 > **Update to 3.1.1 or later before using offline translation.** Earlier versions could query online dictionaries or retry online when the local model failed.
 
