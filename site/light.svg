@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 660" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="ray">
+      <stop stop-color="#bb82ff"/><stop offset=".17" stop-color="#8059ff" stop-opacity=".1"/>
+      <stop offset=".34" stop-color="#b569ff" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#927fff" stop-opacity=".6"/>
+      <stop offset=".73" stop-color="#835aff" stop-opacity="0"/>
+      <stop offset=".87" stop-color="#787fff" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#dcbcff"/>
+    </linearGradient>
+    <filter id="blur" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="glow" x="-15%" y="-60%" width="130%" height="220%"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="beam" d="M-25 410C400 650 620 565 890 375S1400 335 1540 152"/>
+    <path id="arc" d="M-25 427C400 697 655 490 920 390S1380 425 1540 161"/>
+    <pattern id="dust" width="353" height="223" patternUnits="userSpaceOnUse" fill="#ccbaff">
+      <circle cx="89" cy="18" r=".9"/><circle cx="252" cy="98" r="1"/><circle cx="321" cy="195" r=".7"/><circle cx="53" cy="154" r=".8"/>
+      <circle cx="205" cy="72" r=".6"/><circle cx="197" cy="149" r="1.1"/><circle cx="8" cy="99" r=".6"/>
+    </pattern>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".2" stop-color="white"/><stop offset=".8" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+    <mask id="sky"><path fill="url(#fade)" d="M0 0h1500v660H0z"/></mask>
+  </defs>
+  <g mask="url(#sky)">
+    <path fill="url(#dust)" opacity=".52" d="M0 0h1500v660H0z"/>
+    <g stroke="url(#ray)">
+      <use href="#beam" stroke-width="55" opacity=".52" filter="url(#blur)"/>
+      <use href="#arc" stroke-width="28" opacity=".37" filter="url(#blur)"/>
+      <use href="#beam" stroke-width="9" opacity=".78" filter="url(#glow)"/>
+      <use href="#beam" stroke-width="2"/><use href="#arc" opacity=".72"/>
+      <path d="M-30 333Q395 730 840 410T1530 124M-30 467Q299 705 902 383T1530 202" opacity=".46"/>
+      <path d="M-30 383Q382 690 844 425T1530 164" stroke-width="3" opacity=".43" filter="url(#glow)"/>
+    </g>
+  </g>
+</svg>

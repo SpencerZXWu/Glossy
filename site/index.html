@@ -7,6 +7,7 @@
   <meta name="description" content="Glossy 是一款免费开源的 Windows 翻译工具。下载 Windows 安装包或便携版，了解本地 OCR、在线翻译、中英离线翻译和常用快捷键。">
   <link rel="icon" href="./logo.png">
   <link rel="stylesheet" href="./style.css">
+  <script src="./glass.js" defer></script>
   <script src="./download.js" defer></script>
   <script src="./site.js" defer></script>
 </head>
@@ -30,7 +31,7 @@
   <div class="links">
     <a class="sponsor" href="./support.html"><svg><use href="#heart"/></svg>赞助</a>
     <a href="https://github.com/SpencerZXWu/Glossy" aria-label="GitHub 仓库"><svg><use href="#github"/></svg></a>
-    <a class="nav-download" href="./download.html">下载</a>
+    <a class="nav-download" href="./download.html"><svg><use href="#down"/></svg>下载</a>
   </div>
 </div></header>
 <main>
@@ -45,8 +46,7 @@
       <h1>划词即译，<br><span>专注阅读。</span></h1>
       <p>Glossy 是一款免费开源的 Windows 翻译工具。<br>本地 OCR 提取文字，在线翻译或离线中英互译。</p>
       <div class="actions"><a class="btn primary" href="https://github.com/SpencerZXWu/Glossy/releases/download/v5.5.1/Glossy_5.5.1_x64-setup.exe"><svg><use href="#down"/></svg>下载 Windows 版</a><a class="btn" href="./guide.html">使用指南 <svg><use href="#arrow"/></svg></a></div>
-      <p>截图后可先校对再翻译。<a href="./pro.html">了解可选的 Glossy Pro 工作区</a>。</p>
-      <div class="meta">Windows 11 · x64 <i></i> <a href="./download.html">便携版 / MSI</a></div>
+      <div class="meta">Windows 11 · x64 <i></i> <a href="./download.html">便携版 / MSI</a><i></i><a href="./pro.html">探索 Pro ↗</a></div>
     </div>
     <div class="demo" aria-label="划词翻译示例">
       <div class="paper">
@@ -59,13 +59,13 @@
       </div>
       <div class="demo-tools">
         <span role="status">示例弹窗 · 可试用朗读、复制和收藏</span>
-        <button type="button" id="theme">切换深色</button>
+        <button type="button" id="theme" aria-pressed="true">切换浅色</button>
       </div>
     </div>
   </div>
 </section>
 <section class="wrap block">
-  <div class="section-title"><h2>找到你需要的内容</h2><a href="./guide.html">从这里开始 →</a></div>
+  <div class="section-title"><h2>探索 Glossy</h2><a href="./guide.html">从这里开始 →</a></div>
   <div class="home-links">
     <a class="package" href="./features.html">功能总览<small>划词、截图、片段收集和阅读辅助。</small></a>
     <a class="package" href="./guide.html">使用指南<small>按任务查找操作方法，支持关键词搜索。</small></a>

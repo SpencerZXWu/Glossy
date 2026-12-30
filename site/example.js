@@ -25,7 +25,7 @@
     SERVICE_ENGINES: { "cloud-baidu": "baidu" },
     listen(event, handler) { listeners.set(event, handler); },
     async readSettings() {
-      return { uiLang: "zh", theme: "light", targetLang: "zh-CN", service: "cloud-baidu" };
+      return { uiLang: "zh", theme: "dark", accent: "#c3a1ff", targetLang: "zh-CN", service: "cloud-baidu" };
     },
     async invoke(command, args) {
       switch (command) {
@@ -80,7 +80,7 @@
   }, true);
   window.addEventListener("message", event => {
     if (event.source === parent && event.origin === location.origin && event.data?.type === "preview-theme") {
-      GlossyTheme.apply({ theme: event.data.dark ? "dark" : "light" });
+      GlossyTheme.apply({ theme: event.data.dark ? "dark" : "light", accent: event.data.dark ? "#c3a1ff" : "#6538bc" });
     }
   });
   window.addEventListener("load", () => {
